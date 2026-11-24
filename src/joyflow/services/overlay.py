@@ -90,7 +90,11 @@ class MacroPicker:
         on_pick: Callable[[MacroDef], None],
         on_cancel: Callable[[], None],
     ) -> bool:
-        """Show the picker; returns False when already open or unavailable."""
+        """Show the picker; returns False when already open or unavailable.
+
+        Re-opening an open picker is refused: the toggle lives in
+        ``ControllerService.show_macro_picker`` (second press cancels).
+        """
         with self._lock:
             if self._session is not None:
                 LOGGER.debug("Macro picker is already open")

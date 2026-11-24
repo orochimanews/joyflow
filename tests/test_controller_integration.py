@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 
 from joyflow.domain.gamepad_state import GamepadState
 from joyflow.inputs.desktop import FakeDesktop
 from joyflow.inputs.gamepad import FakeGamepad
 from joyflow.services.context import build_context
+from joyflow.services.overlay import MacroPicker, OverlayRequest
 from tests.conftest import wait_for
 
 
@@ -125,6 +127,56 @@ def test_macro_picker_centers_cursor_and_warns_without_window(config):
         assert ctx.controller.macro_picker.is_open is False
         events = ctx.database.recent_events(limit=50)
         assert any("Sélecteur de macros indisponible" in event["message"] for event in events)
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+@dataclass
+class FakePanel:
+    """Stand-in for the Tk panel: no real window during tests."""
+
+    request: OverlayRequest
+    closed: bool = False
+
+    def start(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_show_macro_picker_second_press_closes_panel(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+
+    panels: list[FakePanel] = []
+
+    def factory(request: OverlayRequest) -> FakePanel:
+        panel = FakePanel(request)
+        panels.append(panel)
+        return panel
+
+    picker = MacroPicker(window_factory=factory)
+    picker.mark_loop_running()
+    ctx.controller._picker = picker
+    ctx.controller.start()
+    try:
+        # First press: the panel opens.
+        assert ctx.controller.show_macro_picker() is True
+        assert picker.is_open is True
+        assert len(panels) == 1
+        # Second press on the macro button: the panel closes.
+        assert ctx.controller.show_macro_picker() is True
+        assert picker.is_open is False
+        assert panels[0].closed is True
+        # Third press: a fresh panel opens.
+        assert ctx.controller.show_macro_picker() is True
+        assert picker.is_open is True
+        assert len(panels) == 2
+        events = ctx.database.recent_events(limit=50)
+        assert any("Sélecteur de macros annulé" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
         ctx.database.close()

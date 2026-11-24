@@ -19,15 +19,18 @@ from joyflow.domain.profile import GamepadMapping
 
 LOGGER = logging.getLogger("joyflow.gamepad")
 
-HAT_BUTTONS = {
-    (0, 1): "dpad_up",
-    (0, -1): "dpad_down",
-    (-1, 0): "dpad_left",
-    (1, 0): "dpad_right",
-    (-1, 1): "dpad_up",
-    (1, 1): "dpad_up",
-    (-1, -1): "dpad_down",
-    (1, -1): "dpad_down",
+# Hat values map to ALL directions they combine: a diagonal press must yield
+# both arrows, otherwise a rocker-style d-pad that reports a slight diagonal
+# makes "right" register as "up" or "down".
+HAT_BUTTONS: dict[tuple[int, int], tuple[str, ...]] = {
+    (0, 1): ("dpad_up",),
+    (0, -1): ("dpad_down",),
+    (-1, 0): ("dpad_left",),
+    (1, 0): ("dpad_right",),
+    (-1, 1): ("dpad_up", "dpad_left"),
+    (1, 1): ("dpad_up", "dpad_right"),
+    (-1, -1): ("dpad_down", "dpad_left"),
+    (1, -1): ("dpad_down", "dpad_right"),
 }
 
 # Raw GUID byte 14 carries the SDL driver signature (SDL2 source, SDL_joystick.c).
@@ -326,8 +329,8 @@ class PyGameGamepad:
                     hat = joystick.get_hat(mapping.hat_index)
             except Exception:  # noqa: BLE001
                 hat = (0, 0)
-            hat_button = HAT_BUTTONS.get((int(hat[0]), int(hat[1])))
-            if hat_button:
+            hat_button_pair = HAT_BUTTONS.get((int(hat[0]), int(hat[1])), ())
+            for hat_button in hat_button_pair:
                 buttons.add(hat_button)
 
             self._raw = _RawState(buttons=pressed_raw, axes=raw_axes, hat=(int(hat[0]), int(hat[1])))

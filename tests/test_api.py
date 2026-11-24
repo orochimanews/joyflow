@@ -166,6 +166,19 @@ def test_macros_endpoint_lists_profile_macros(api_client):
     assert capture["errors"] == []
 
 
+def test_app_refresh_reloads_active_profile(api_client):
+    response = api_client.post("/api/app/refresh")
+    assert response.status_code == 200
+    assert response.json()["profile"] == "afirst"
+
+
+def test_app_quit_and_restart_without_handler_are_unavailable(api_client):
+    # build_context() registers no exit handler, so neither endpoint may kill
+    # anything: they must fail loudly instead.
+    assert api_client.post("/api/app/quit").status_code == 503
+    assert api_client.post("/api/app/restart").status_code == 503
+
+
 def test_overlay_state_and_selection_without_session(api_client):
     assert api_client.get("/api/overlay").json() == {"open": False, "profile": "", "macros": []}
     response = api_client.post("/api/overlay/select", json={"name": "capture"})

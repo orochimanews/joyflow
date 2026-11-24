@@ -40,12 +40,17 @@ def main() -> None:
     print("Ctrl+C pour arreter.\n")
 
     started = time.monotonic()
+    previous: list[int] | None = None
     try:
         while time.monotonic() - started < args.seconds:
             pygame.event.pump()
             pressed = [index for index in range(joystick.get_numbuttons()) if joystick.get_button(index)]
             axes = [round(joystick.get_axis(index), 2) for index in range(joystick.get_numaxes())]
             hat = joystick.get_hat(0) if joystick.get_numhats() else (0, 0)
+            if pressed != previous:
+                if previous is not None:
+                    print(f"\r  -> boutons={pressed} axes={axes} hat={hat}")
+                previous = pressed
             line = f"boutons={pressed} axes={axes} hat={hat}"
             print("\r" + line.ljust(110), end="", flush=True)
             time.sleep(0.05)

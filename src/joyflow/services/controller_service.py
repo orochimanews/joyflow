@@ -20,6 +20,7 @@ from joyflow.domain.profile import GLOBAL_MODE, ActionDef, GamepadMapping, Macro
 from joyflow.inputs.desktop import DesktopInput, PynputDesktop
 from joyflow.inputs.gamepad import GamepadReader, PyGameGamepad
 from joyflow.inputs.unavailable import UnavailableDesktop
+from joyflow.services.app_exit import AppExitManager
 from joyflow.services.database import Database
 from joyflow.services.executor import RoutineExecutor
 from joyflow.services.hotkeys import GlobalHotkeyManager
@@ -41,6 +42,7 @@ class ControllerService:
         gamepad_factory: Callable[[GamepadMapping], GamepadReader] | None = None,
         desktop_factory: Callable[[], DesktopInput] | None = None,
         enable_global_hotkeys: bool = True,
+        app_exit: AppExitManager | None = None,
     ) -> None:
         self._config = config
         self._settings_store = settings_store
@@ -50,6 +52,7 @@ class ControllerService:
         self._desktop_factory = desktop_factory or PynputDesktop
         self._enable_global_hotkeys = enable_global_hotkeys
         self._hotkeys_enabled = enable_global_hotkeys
+        self._app_exit = app_exit
         self._lock = threading.RLock()
         self._engine: Engine | None = None
         self._profile: ProfileDef | None = None
@@ -291,6 +294,35 @@ class ControllerService:
             return False
         return self.activate_profile(profile.name)
 
+    def refresh_app(self) -> bool:
+        """Reload the active profile and re-apply live settings (refresh())."""
+        reloaded = self.reload_profile()
+        try:
+            self.on_settings_changed(self._settings_store.get())
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to re-apply settings after refresh")
+        self._record(
+            "info",
+            "app",
+            "Rechargement du profil et des réglages effectué"
+            if reloaded
+            else "Rechargement impossible (aucun profil actif)",
+        )
+        return reloaded
+
+    def request_app_exit(self, restart: bool) -> None:
+        """Quit the application, optionally relaunching it (quit()/restart())."""
+        self._record(
+            "info",
+            "app",
+            "Redémarrage de Joyflow demandé" if restart else "Fermeture de Joyflow demandée",
+        )
+        if self._app_exit is None:
+            self._record("error", "app", "Arrêt impossible : aucun gestionnaire d'arrêt enregistré")
+            return
+        if not self._app_exit.request(restart):
+            self._record("error", "app", "Arrêt impossible : gestionnaire d'arrêt indisponible")
+
     def apply_hotkey(self, combo: str) -> None:
         self._hotkeys.start(combo)
 
@@ -399,7 +431,11 @@ class ControllerService:
 
     # -- macros --------------------------------------------------------
     def show_macro_picker(self) -> bool:
-        """Open the compact macro picker panel for the active profile."""
+        """Toggle the compact macro picker panel for the active profile."""
+        if self._picker.is_open:
+            # Second press on the macro button: close the panel instead of
+            # opening a second one (the cancel callback logs the event).
+            return self._picker.cancel()
         profile = self.current_profile()
         macros = tuple(
             macro
@@ -426,7 +462,7 @@ class ControllerService:
             self._record(
                 "warning",
                 "macro",
-                "Sélecteur de macros indisponible (déjà ouvert, ou mode sans fenêtre)",
+                "Sélecteur de macros indisponible (mode sans fenêtre)",
             )
         return opened
 
@@ -473,6 +509,7 @@ class ControllerService:
             self._db.log_event(level, category, message, detail)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Database logging failed")
+
 
 
 __all__ = ["ControllerService", "ProfileError", "Path"]

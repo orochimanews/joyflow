@@ -40,6 +40,10 @@ class ControlApi(Protocol):
 
     def activate_profile(self, name: str) -> bool: ...
 
+    def refresh_app(self) -> bool: ...
+
+    def request_app_exit(self, restart: bool) -> None: ...
+
     def show_macro_picker(self) -> bool: ...
 
     def run_macro(self, name: str) -> bool: ...
@@ -266,8 +270,17 @@ class RoutineExecutor:
             profile = str(call.get("name", ""))
             if not self._controls.activate_profile(profile):
                 raise ValueError(f"profil introuvable ou invalide '{profile}'")
+        elif name == "refresh":
+            if not self._controls.refresh_app():
+                raise ValueError("rechargement du profil impossible")
+        elif name == "quit":
+            self._controls.request_app_exit(restart=False)
+        elif name == "restart":
+            self._controls.request_app_exit(restart=True)
         elif name == "open":
             self._desktop.open_target(str(call.get("target", "")))
+        elif name == "open_console":
+            self._desktop.open_console(str(call.get("shell", "cmd")))
         elif name == "volume":
             action = str(call.get("action", "up"))
             self._desktop.media_key(VOLUME_KEYS[action])

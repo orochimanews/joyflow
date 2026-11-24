@@ -42,6 +42,10 @@ def _grid_cell(x: float, y: float, threshold: float) -> tuple[int, int]:
 class Engine:
     """Controller state machine (not thread-safe by itself, guarded below)."""
 
+    # A re-press of the same button within this window is treated as contact
+    # chatter (one physical press reported as a quick release/re-press burst).
+    CHATTER_MS = 80.0
+
     # D-pad directions usable by the one-shot mode picker.
     PICK_BUTTONS: dict[str, str] = {
         "up": "dpad_up",
@@ -75,6 +79,7 @@ class Engine:
         self._pick_mapping: dict[str, str] = {}
         self._pick_deadline: float | None = None
         self._prev_buttons: frozenset[str] = frozenset()
+        self._last_press: dict[str, float] = {}
         self._hold_active: set[str] = set()
         self._hold_next: dict[str, float] = {}
         self._last_tick: float | None = None
@@ -189,6 +194,7 @@ class Engine:
         """Forget pressed buttons (disconnect / disable safety)."""
         with self._lock:
             self._prev_buttons = frozenset()
+            self._last_press.clear()
             self._clear_holds()
             self._disarm_picker()
             self._disarm_grid_command()
@@ -219,6 +225,7 @@ class Engine:
             pressed = current - self._prev_buttons
             released = self._prev_buttons - current
             self._prev_buttons = current
+            pressed = self._filter_chatter(pressed, now)
 
             if not enabled:
                 self._clear_holds()
@@ -307,6 +314,23 @@ class Engine:
             self._hold_next[action.name] = now + interval
 
     # -- helpers ------------------------------------------------------
+    def _filter_chatter(self, pressed: frozenset[str], now: float) -> frozenset[str]:
+        """Drop re-presses inside the chatter window.
+
+        Some pads report one physical press as a quick release/re-press burst;
+        without a filter the engine queued two clicks and the OS saw a double
+        click. The accepted press timestamp is kept, so the whole burst is
+        swallowed instead of only its first echo.
+        """
+        kept: list[str] = []
+        for name in pressed:
+            last = self._last_press.get(name)
+            if last is not None and (now - last) * 1000.0 < self.CHATTER_MS:
+                continue
+            self._last_press[name] = now
+            kept.append(name)
+        return frozenset(kept)
+
     def _clear_holds(self) -> None:
         self._hold_active.clear()
         self._hold_next.clear()

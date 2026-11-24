@@ -20,6 +20,9 @@ class FakeControls:
         self.picker_opens: int = 0
         self.picker_available = True
         self.enabled = True
+        self.refreshed = 0
+        self.refresh_ok = True
+        self.exit_requests: list[bool] = []
 
     def set_mode(self, name: str) -> bool:
         self.modes.append(name)
@@ -40,6 +43,13 @@ class FakeControls:
     def activate_profile(self, name: str) -> bool:
         self.profiles.append(name)
         return name == "afirst"
+
+    def refresh_app(self) -> bool:
+        self.refreshed += 1
+        return self.refresh_ok
+
+    def request_app_exit(self, restart: bool) -> None:
+        self.exit_requests.append(restart)
 
     def show_macro_picker(self) -> bool:
         self.picker_opens += 1
@@ -101,6 +111,7 @@ def test_button_chain_executes_in_order(setup):
             'volume(action="up")',
             'media(action="next")',
             'open(target="https://example.com")',
+            'open_console(shell="powershell")',
         )
     )
     wait_idle(executor)
@@ -112,6 +123,7 @@ def test_button_chain_executes_in_order(setup):
     assert controls.profiles == ["afirst"]
     assert desktop.media == ["media_volume_up", "media_next"]
     assert desktop.opened == ["https://example.com"]
+    assert desktop.consoles == ["powershell"]
 
 
 def test_unknown_mode_logs_error_and_stops_chain(setup):
@@ -344,3 +356,21 @@ def test_macro_unknown_name_fails_chain(setup):
     wait_idle(executor)
     assert controls.macros_run == ["nope"]
     assert any("macro inconnue" in message for _, _, message in events)
+
+
+def test_refresh_quit_restart_delegate_to_controls(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action("refresh()", "quit()", "restart()"))
+    wait_idle(executor)
+    assert controls.refreshed == 1
+    assert controls.exit_requests == [False, True]
+
+
+def test_failed_refresh_stops_chain(setup):
+    executor, desktop, controls, events = setup
+    controls.refresh_ok = False
+    executor.submit(action("refresh()", 'key(keys="ctrl+c")'))
+    wait_idle(executor)
+    assert controls.refreshed == 1
+    assert desktop.hotkeys == []
+    assert any("rechargement" in message for level, _, message in events if level == "error")

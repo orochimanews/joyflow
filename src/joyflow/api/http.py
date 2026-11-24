@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from joyflow import __version__
+from joyflow.api.routes import app as app_routes
 from joyflow.api.routes import overlay, profiles, settings, status
 from joyflow.paths import frontend_dist_dir
 from joyflow.services.context import AppContext
@@ -48,6 +49,7 @@ def create_app(context: AppContext) -> FastAPI:
     )
 
     app.include_router(status.router)
+    app.include_router(app_routes.router)
     app.include_router(profiles.router)
     app.include_router(settings.router)
     app.include_router(overlay.router)

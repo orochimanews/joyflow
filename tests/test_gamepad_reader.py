@@ -128,6 +128,29 @@ def test_reader_connect_read_disconnect(monkeypatch):
     assert state is not None
     assert "dpad_up" in state.buttons
 
+
+def test_hat_diagonal_reports_both_directions(monkeypatch):
+    """A diagonal d-pad press must not lose one of its two arrows.
+
+    Rocker-style d-pads report a slight diagonal on some cardinal presses;
+    dropping one direction made 'right' register as 'up' or 'down'.
+    """
+    fake = install_fake_pygame(monkeypatch)
+    fake.joystick.count = 1
+    reader = PyGameGamepad(GamepadMapping())
+    reader._last_scan = -1e9  # force an immediate rescan
+    reader.poll()
+
+    fake.joystick.hat = (1, -1)  # down-right
+    state = reader.poll()
+    assert state is not None
+    assert state.buttons == frozenset({"dpad_down", "dpad_right"})
+
+    fake.joystick.hat = (-1, 1)  # up-left
+    state = reader.poll()
+    assert state is not None
+    assert state.buttons == frozenset({"dpad_up", "dpad_left"})
+
     fake.joystick.count = 0
     reader._last_scan = -1e9
     assert reader.poll() is None

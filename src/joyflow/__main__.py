@@ -12,6 +12,7 @@ from joyflow import __version__
 from joyflow.api.http import create_app
 from joyflow.config import AppConfig
 from joyflow.logging_setup import ensure_standard_streams, setup_logging
+from joyflow.services.app_exit import spawn_relauncher
 from joyflow.services.context import build_context
 from joyflow.ui.server import BackendServer, probe_existing_instance, wait_for_url
 from joyflow.ui.window import run_window
@@ -34,6 +35,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="Override JOYFLOW_PORT.")
     parser.add_argument("--no-hotkeys", action="store_true", help="Do not register global shortcuts.")
     parser.add_argument("--no-overlay", action="store_true", help="Do not show the mode indicator square.")
+    parser.add_argument(
+        "--delay-start",
+        type=float,
+        default=0.0,
+        help=argparse.SUPPRESS,  # used by restart() to let the old instance exit
+    )
     parser.add_argument("--version", action="version", version=f"Joyflow {__version__}")
     return parser.parse_args(argv)
 
@@ -59,9 +66,25 @@ def _shutdown(server: BackendServer, context) -> None:  # noqa: ANN001
     LOGGER.info("Joyflow stopped")
 
 
+def _exit_from_command(server: BackendServer, context, restart: bool) -> None:  # noqa: ANN001
+    """Quit the app (on a detached thread) for quit()/restart() commands."""
+    try:
+        if restart:
+            try:
+                spawn_relauncher()
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Restart cancelled: unable to spawn the new instance")
+        _shutdown(server, context)
+    finally:
+        os._exit(0)
+
+
 def main(argv: list[str] | None = None) -> int:
     ensure_standard_streams()
     args = parse_args(argv)
+    if args.delay_start > 0:
+        # restart(): give the previous instance time to release the port.
+        time.sleep(args.delay_start)
     if args.port:
         os.environ["JOYFLOW_PORT"] = str(args.port)
     if args.host:
@@ -102,6 +125,11 @@ def main(argv: list[str] | None = None) -> int:
             show_fallback_window(config.api_base_url, message)
         _shutdown(server, context)
         os._exit(1)
+
+    # quit()/restart() commands and /api/app/quit|restart go through here.
+    context.app_exit.set_handler(
+        lambda restart: _exit_from_command(server, context, restart)
+    )
 
     uvicorn_url = config.api_base_url + "/"
     window_url = uvicorn_url

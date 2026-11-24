@@ -11,6 +11,7 @@ from joyflow.domain.profile import GamepadMapping
 from joyflow.inputs.desktop import DesktopInput
 from joyflow.inputs.gamepad import GamepadReader
 from joyflow.paths import ensure_directory
+from joyflow.services.app_exit import AppExitManager
 from joyflow.services.controller_service import ControllerService
 from joyflow.services.database import Database
 from joyflow.services.profile_store import ProfileStore
@@ -26,6 +27,7 @@ class AppContext:
     database: Database
     controller: ControllerService
     overlay: ModeOverlay
+    app_exit: AppExitManager
     started_at: float = field(default_factory=time.time)
 
 
@@ -47,6 +49,7 @@ def build_context(
     profiles.ensure_defaults()
 
     database = Database(data_dir / "joyflow.db")
+    app_exit = AppExitManager()
     controller = ControllerService(
         config,
         settings_store,
@@ -55,6 +58,7 @@ def build_context(
         gamepad_factory=gamepad_factory,
         desktop_factory=desktop_factory,
         enable_global_hotkeys=enable_global_hotkeys,
+        app_exit=app_exit,
     )
     return AppContext(
         config=config,
@@ -63,4 +67,5 @@ def build_context(
         database=database,
         controller=controller,
         overlay=ModeOverlay(lambda: settings_store.get(), lambda: controller.status()),
+        app_exit=app_exit,
     )

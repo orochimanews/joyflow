@@ -46,6 +46,9 @@ Documentation interactive : `/api/docs`.
 |---|---|---|
 | GET | `/api/settings` | `{settings, paths, hotkey_status, load_error}` |
 | PUT | `/api/settings` | patch partiel `{ui?, app?, cursor?, hotkeys?}` |
+| POST | `/api/app/refresh` | recharge le profil actif et réapplique les réglages → statut (400 si échec) |
+| POST | `/api/app/restart` | redémarre Joyflow → `{restarting:true}` (503 si gestionnaire absent) |
+| POST | `/api/app/quit` | ferme Joyflow → `{quitting:true}` (503 si gestionnaire absent) |
 | GET | `/api/logs?limit=&level=` | `{events}` (tri décroissant) |
 | POST | `/api/system/open-data` | ouvre `data/` |
 | POST | `/api/system/open-file` | `{path}` limité à `data/` et extensions `.toml/.md/.json` |

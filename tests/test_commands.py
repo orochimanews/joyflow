@@ -85,3 +85,19 @@ def test_macro_without_name_opens_picker():
 def test_macro_with_name_targets_stored_macro():
     call = parse_command('macro(name="capture")')
     assert call.params["name"] == "capture"
+
+
+def test_parse_open_console_defaults():
+    call = parse_command("open_console")
+    assert call.name == "open_console"
+    assert call.params == {"shell": "cmd"}
+
+
+def test_open_console_powershell_choice():
+    call = parse_command('open_console(shell="powershell")')
+    assert call.params["shell"] == "powershell"
+
+
+def test_open_console_rejects_unknown_shell():
+    with pytest.raises(CommandError):
+        parse_command('open_console(shell="bash")')

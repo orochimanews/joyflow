@@ -83,6 +83,26 @@ def test_press_fires_once_until_release():
     assert runtime.submits == ["click_left", "click_left"]
 
 
+def test_chatter_burst_fires_once():
+    """A release/re-press burst within the chatter window is one press.
+
+    Some pads report a single physical press as a short burst; without the
+    filter the OS received two clicks and saw a double click.
+    """
+    runtime = FakeRuntime()
+    engine = Engine(profile(action("click_left")), runtime)
+    engine.update(state(), 0.0)
+    engine.update(state({"a"}), 0.1)  # accepted press
+    engine.update(state(), 0.13)  # chatter release
+    engine.update(state({"a"}), 0.15)  # chatter re-press, swallowed
+    engine.update(state(), 0.2)
+    assert runtime.submits == ["click_left"]
+
+    # A genuine re-press after the window still fires.
+    engine.update(state({"a"}), 0.3)
+    assert runtime.submits == ["click_left", "click_left"]
+
+
 def test_unbound_actions_are_never_triggered():
     runtime = FakeRuntime()
     engine = Engine(

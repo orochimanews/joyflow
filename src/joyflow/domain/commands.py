@@ -258,6 +258,21 @@ COMMANDS: dict[str, CommandSpec] = {
         example='open(target="https://example.com")',
         params=(_p("target", "str", "Chemin ou URL.", required=True),),
     ),
+    "open_console": CommandSpec(
+        name="open_console",
+        summary="Ouvre une console dans le dossier affiché par l'Explorateur de fichiers.",
+        category="system",
+        example='open_console(shell="cmd")',
+        params=(
+            _p(
+                "shell",
+                "str",
+                "Console à lancer : cmd (hébergée par le terminal par défaut de Windows) ou powershell.",
+                "cmd",
+                choices=("cmd", "powershell"),
+            ),
+        ),
+    ),
     "volume": CommandSpec(
         name="volume",
         summary="Règle le volume système avec les touches média.",
@@ -288,6 +303,24 @@ COMMANDS: dict[str, CommandSpec] = {
         category="system",
         example='log(message="Profil test")',
         params=(_p("message", "str", "Message à journaliser.", required=True),),
+    ),
+    "refresh": CommandSpec(
+        name="refresh",
+        summary="Recharge le profil actif et réapplique les réglages (profils, actions, macros).",
+        category="system",
+        example="refresh()",
+    ),
+    "restart": CommandSpec(
+        name="restart",
+        summary="Redémarre Joyflow : ferme l'application puis la relance automatiquement.",
+        category="system",
+        example="restart()",
+    ),
+    "quit": CommandSpec(
+        name="quit",
+        summary="Ferme Joyflow proprement (relâche les boutons, arrête le serveur).",
+        category="system",
+        example="quit()",
     ),
     "macro": CommandSpec(
         name="macro",

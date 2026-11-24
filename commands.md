@@ -277,7 +277,9 @@ Lance une macro stockée, ou ouvre le **sélecteur de macros**.
 - `macro()` : le curseur va au centre de l'écran et un écran plein d'affiche
   au-dessus de tout, avec un bloc par macro (son nom). Cliquer un bloc referme
   le sélecteur et déclenche la macro ; Échap ou un clic hors des blocs annule.
-  Pour viser, garde l'action `move` active dans le mode courant.
+  Rappuyer sur la touche attachée à `macro()` referme aussi le sélecteur
+  (bascule ouvrir/fermer). Pour viser, garde l'action `move` active dans le
+  mode courant.
 - `macro(name="capture")` : déclenche directement la macro nommée, sans
   sélecteur (échoue comme un `mode()` inconnu si le nom n'existe pas).
 
@@ -360,6 +362,23 @@ Ouvre une application, un fichier ou une URL avec Windows (`os.startfile`).
 
 Exemples : `open(target="notepad.exe")`, `open(target="https://example.com")`
 
+### `open_console`
+
+Ouvre une console dans le dossier actuellement affiché par la fenêtre
+Explorateur de fichiers active ; si aucune fenêtre Explorateur n'est au
+premier plan, la plus récente est utilisée. La console est hébergée par le
+terminal par défaut de Windows (Windows Terminal sur Windows 11 s'il est
+configuré comme terminal par défaut).
+
+| Paramètre | Type | Défaut |
+|---|---|---|
+| `shell` | `cmd`, `powershell` | `cmd` |
+
+Exemples : `open_console()`, `open_console(shell="powershell")`
+
+En cas d'erreur (aucun dossier réel ouvert, par exemple « Ce PC » ou la
+Corbeille), la chaîne est interrompue et l'erreur est journalisée.
+
 ### `volume`
 
 | Paramètre | Type | Défaut |
@@ -381,6 +400,29 @@ Exemples : `open(target="notepad.exe")`, `open(target="https://example.com")`
 | `message` | chaîne **requise** | — |
 
 Exemple : `log(message="Mode gaming actif")`
+
+### `refresh`
+
+Recharge le profil actif depuis `data/` (actions, modes, macros) et réapplique
+les réglages (vitesse du curseur, raccourci Joy). Équivalent bouton
+« Recharger » de l'interface et de `POST /api/app/refresh`.
+
+Exemple : `refresh()`
+
+### `restart`
+
+Redémarre Joyflow : les sous-systèmes sont arrêtés proprement (boutons
+relâchés, serveur arrêté) puis une nouvelle instance est lancée
+automatiquement.
+
+Exemple : `restart()`
+
+### `quit`
+
+Ferme Joyflow proprement : les boutons maintenus et le glisser-déposer sont
+relâchés, le serveur et le contrôleur sont arrêtés.
+
+Exemple : `quit()`
 
 ## Règles des actions analogiques
 

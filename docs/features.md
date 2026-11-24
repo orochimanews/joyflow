@@ -11,6 +11,7 @@ Noms précis utilisés dans le code (backend/frontend) et points d'entrée.
 | Profils | `ProfileStore`, `ProfileDef` | `services/profile_store.py`, `/api/profiles` | `pages/profiles.js` |
 | Actions | `ActionDef` | `domain/profile.py`, `/api/actions` | `pages/actions.js` |
 | Commandes | `COMMANDS`, `CommandCall` | `domain/commands.py`, `/api/commands` | `pages/commands.js` |
+| Console dans l'Explorateur | `open_console`, `_explorer_folder` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | catalogue commandes |
 | Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | catalogue commandes |
 | Curseur analogique | `move`, `_apply_move` | `services/executor.py` | commandes |
 | Molette analogique | `scroll`, `_apply_scroll` | idem | commandes |
@@ -33,6 +34,7 @@ Noms précis utilisés dans le code (backend/frontend) et points d'entrée.
 | Carré de mode | `ModeOverlay`, `OverlaySettings` | `ui/overlay.py`, `/api/settings` | `pages/settings.js` |
 | Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py`, `/api/macros` | page Commandes |
 | Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py`, `routes/overlay.py` | — |
+| Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `routes/app.py`, `__main__._exit_from_command` | catalogue commandes |
 
 ## Détails d'implémentation
 
@@ -130,8 +132,10 @@ dans `data/<profil>/macros.toml` **ou dans n'importe quel fichier
 le fichier) : en cas de doublon, `macros.toml` gagne puis les fichiers
 d'actions par ordre alphabétique, erreurs collectées comme pour les actions,
 pas de commandes analogiques.
-`macro()` (exécuteur) → `ControllerService.show_macro_picker()` : filtre les
-macros valides, centre le curseur (`_center_cursor`, écran primaire) puis
+`macro()` (exécuteur) → `ControllerService.show_macro_picker()` : bascule
+ouvrir/fermer — si le sélecteur est déjà ouvert, un second appui sur la touche
+appelle `MacroPicker.cancel` au lieu de rouvrir. Sinon filtre les macros
+valides, centre le curseur (`_center_cursor`, écran primaire) puis
 `MacroPicker.open` affiche le panneau Tk de `ui/macro_overlay.py`
 (`MacroOverlayPanel`) : petite fenêtre sans bordure, toujours au premier
 plan, **centrée** sur l'écran et légèrement transparente (`-alpha` 0.88),

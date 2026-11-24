@@ -41,3 +41,32 @@ commands = ['key(keys="ctrl+v")']
 name = "afficher_bureau"
 label = "Afficher le bureau"
 commands = ['key(keys="win+d")']
+
+[[macro]]
+name = "console_ici"
+label = "Console ici"
+commands = ['open_console()']
+
+# Contrôle de l'application elle-même.
+# `quit` ferme Joyflow : à n'utiliser que si tu es sûr de pouvoir le relancer
+# (avec la souris ou le bouton "start" de `restart`).
+
+[[macro]]
+name = "joy_off"
+label = "Désactiver Joy"
+commands = ['joy(value="off")']
+
+[[macro]]
+name = "refresh"
+label = "Recharger Joyflow"
+commands = ["refresh()"]
+
+[[macro]]
+name = "restart"
+label = "Relancer Joyflow"
+commands = ["restart()"]
+
+[[macro]]
+name = "quitter"
+label = "Quitter Joyflow"
+commands = ["quit()"]

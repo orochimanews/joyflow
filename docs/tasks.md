@@ -35,8 +35,7 @@
       (`[overlay]` dans settings.toml, réglages appliqués sans redémarrage),
       visible aussi en `--headless` (`--no-overlay` pour le masquer).
 - [x] Documentation utilisateur + agent + docs/.
-- [x] 80 tests pytest, build Vite, smoke API.
-- [x] Validation navigateur des 7 pages (aucune erreur console, pas d'overflow).
+- [x] 80 tests pytest, build Vite, smoke API.- [x] Validation navigateur des 7 pages (aucune erreur console, pas d'overflow).
 - [x] Fenêtre Pywebview réelle (icône .ico corrigée).
 - [x] Build exe PyInstaller et raccourci racine.
 - [x] Exe packagé validé : API headless, UI embarquée (`/assets` 200), fenêtre.
@@ -81,6 +80,14 @@
       puis **retiré** — la transcription post-énoncé (~1–2 s de latence sur
       CPU) est moins réactive que la dictée intégrée de Windows, qui écrit en
       continu. Voir « Idées hors périmètre » pour la variante streaming.
+- [x] Commandes de cycle de vie : `refresh()` (recharge le profil actif et
+      réapplique les réglages), `restart()` (arrêt propre puis relance
+      automatique d'une nouvelle instance, `--delay-start` interne pour
+      laisser le port se libérer) et `quit()` (arrêt propre). Arrêt piloté par
+      `AppExitManager` (`services/app_exit.py`) : le gestionnaire enregistré
+      par `__main__` tourne sur un thread détaché (jamais depuis le worker de
+      l'exécuteur). Endpoints `POST /api/app/refresh|restart|quit` et macros
+      du profil fourni (`joy_off`, `refresh`, `restart`, `quitter`).
 
 ## Prochaines étapes suggérées
 

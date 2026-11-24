@@ -79,6 +79,8 @@ class DesktopInput(Protocol):
 
     def open_target(self, target: str) -> None: ...
 
+    def open_console(self, shell: str) -> None: ...
+
 
 class PynputDesktop:
     """Windows desktop backend based on pynput (SendInput under the hood)."""
@@ -185,6 +187,54 @@ class PynputDesktop:
         else:
             subprocess.Popen([target])  # noqa: S603
 
+    def open_console(self, shell: str) -> None:
+        folder = self._explorer_folder()
+        command = ["powershell", "-NoLogo"] if shell == "powershell" else ["cmd"]
+        LOGGER.info("Opening console (%s) in: %s", shell, folder)
+        if sys.platform == "win32":
+            # CREATE_NEW_CONSOLE gives the child its own window, hosted by the
+            # default terminal application (Windows Terminal on Windows 11).
+            subprocess.Popen(  # noqa: S603
+                command, cwd=folder, creationflags=subprocess.CREATE_NEW_CONSOLE
+            )
+        else:
+            subprocess.Popen(command, cwd=folder)  # noqa: S603
+
+    def _explorer_folder(self) -> str:
+        """Path shown by the active Explorer window (or any Explorer window)."""
+        if sys.platform != "win32":  # pragma: no cover - Windows-only feature
+            raise ValueError("explorer folder lookup requires Windows")
+        import ctypes
+
+        foreground = int(ctypes.windll.user32.GetForegroundWindow())
+        # Shell.Application COM gives every Explorer window path (LocationURL).
+        # The one matching the foreground window wins; otherwise any window.
+        # (Done through PowerShell: SHGetIDListFromWindow is not exported by
+        # shell32 on every system and pywin32 is not a dependency.)
+        script = (
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"
+            "$shell = New-Object -ComObject Shell.Application;"
+            "$windows = @($shell.Windows() | Where-Object { $_.FullName -like '*\\explorer.exe' });"
+            "$match = @($windows | Where-Object { $_.HWND -eq " + str(foreground) + " });"
+            "if (-not $match.Count) { $match = $windows };"
+            "foreach ($w in $match) {"
+            "  try { $u = New-Object System.Uri($w.LocationURL); if ($u.IsFile) { $u.LocalPath } } catch {}"
+            "}"
+        )
+        result = subprocess.run(  # noqa: S603
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        for line in result.stdout.splitlines():
+            folder = line.strip()
+            if folder:
+                return folder
+        raise ValueError("Aucun dossier réel ouvert dans l'Explorateur de fichiers.")
+
 
 class FakeDesktop:
     """Recording backend used by tests and dry-run mode."""
@@ -201,6 +251,7 @@ class FakeDesktop:
         self.texts: list[str] = []
         self.media: list[str] = []
         self.opened: list[str] = []
+        self.consoles: list[str] = []
 
     def move_relative(self, dx: int, dy: int) -> None:
         self.moves.append((dx, dy))
@@ -234,6 +285,9 @@ class FakeDesktop:
 
     def open_target(self, target: str) -> None:
         self.opened.append(target)
+
+    def open_console(self, shell: str) -> None:
+        self.consoles.append(shell)
 
     @property
     def cursor(self) -> tuple[int, int]:
