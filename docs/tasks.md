@@ -17,7 +17,7 @@
 - [x] Page Manette temps réel (index bruts, axes, hat, mapping).
 - [x] Icône, dev.bat, deploy.bat, spec PyInstaller, raccourci.
 - [x] Documentation utilisateur + agent + docs/.
-- [x] 77 tests pytest, build Vite, smoke API.
+- [x] 80 tests pytest, build Vite, smoke API.
 - [x] Validation navigateur des 7 pages (aucune erreur console, pas d'overflow).
 - [x] Fenêtre Pywebview réelle (icône .ico corrigée).
 - [x] Build exe PyInstaller et raccourci racine.

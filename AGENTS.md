@@ -9,7 +9,7 @@ Pywebview, backend FastAPI, SQLite pour le journal.
 ```powershell
 uv sync
 pnpm install --dir frontend
-uv run pytest            # 77 tests, ~3 s
+uv run pytest            # 80 tests, ~3 s
 uv run python -m joyflow --headless --port 8799 --no-hotkeys   # test agent
 ```
 
