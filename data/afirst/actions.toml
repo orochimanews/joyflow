@@ -1,0 +1,221 @@
+# Actions du profil afirst.
+#
+# button   : bouton ou axe de la manette (voir joypad.md)
+# trigger  : press (défaut), release, hold, analog
+# commands : une ou plusieurs commandes (voir commands.md)
+# mode     : desktop, scroll, media ou "*" pour tous les modes
+#
+# Les commandes analogiques (move, scroll) doivent être liées à un stick
+# (left_stick / right_stick) ou à une gâchette (lt / rt).
+
+# --- Mode bureau ---------------------------------------------------------
+
+[[action]]
+name = "cursor_move"
+label = "Déplacer le curseur"
+mode = "desktop"
+button = "left_stick"
+trigger = "analog"
+commands = ['move(speed=1150, curve=1.7, deadzone=0.16, accel=0.08)']
+
+[[action]]
+name = "desktop_scroll"
+label = "Défiler avec le stick droit"
+mode = "desktop"
+button = "right_stick"
+trigger = "analog"
+commands = ['scroll(amount=8, curve=1.8, deadzone=0.2)']
+
+[[action]]
+name = "click_left"
+mode = "desktop"
+button = "a"
+commands = ['click(button="left")']
+
+[[action]]
+name = "click_right"
+mode = "desktop"
+button = "b"
+commands = ['click(button="right")']
+
+[[action]]
+name = "click_middle"
+mode = "desktop"
+button = "x"
+commands = ['click(button="middle")']
+
+[[action]]
+name = "drag_toggle"
+label = "Glisser-déposer"
+mode = "desktop"
+button = "y"
+commands = ["drag()"]
+
+[[action]]
+name = "scroll_up_button"
+mode = "desktop"
+button = "lb"
+commands = ["scroll_steps(amount=3)"]
+
+[[action]]
+name = "scroll_down_button"
+mode = "desktop"
+button = "rb"
+commands = ["scroll_steps(amount=-3)"]
+
+[[action]]
+name = "arrow_up"
+mode = "desktop"
+button = "dpad_up"
+commands = ['key(keys="up")']
+
+[[action]]
+name = "arrow_down"
+mode = "desktop"
+button = "dpad_down"
+commands = ['key(keys="down")']
+
+[[action]]
+name = "arrow_left"
+mode = "desktop"
+button = "dpad_left"
+commands = ['key(keys="left")']
+
+[[action]]
+name = "arrow_right"
+mode = "desktop"
+button = "dpad_right"
+commands = ['key(keys="right")']
+
+[[action]]
+name = "enter_scroll_mode"
+mode = "desktop"
+button = "back"
+commands = ['mode(name="scroll")']
+
+[[action]]
+name = "enter_media_mode"
+mode = "desktop"
+button = "start"
+commands = ['mode(name="media")']
+
+# --- Mode défilement -----------------------------------------------------
+
+[[action]]
+name = "scroll_mode_scroll"
+label = "Défiler"
+mode = "scroll"
+button = "left_stick"
+trigger = "analog"
+commands = ['scroll(amount=14, curve=1.6, deadzone=0.16)']
+
+[[action]]
+name = "scroll_mode_cursor"
+label = "Curseur précis"
+mode = "scroll"
+button = "right_stick"
+trigger = "analog"
+commands = ['move(speed=550, curve=2.0, deadzone=0.16)']
+
+[[action]]
+name = "scroll_mode_click"
+mode = "scroll"
+button = "a"
+commands = ['click(button="left")']
+
+[[action]]
+name = "scroll_mode_click_right"
+mode = "scroll"
+button = "b"
+commands = ['click(button="right")']
+
+[[action]]
+name = "scroll_mode_up"
+mode = "scroll"
+button = "dpad_up"
+commands = ["scroll_steps(amount=3)"]
+
+[[action]]
+name = "scroll_mode_down"
+mode = "scroll"
+button = "dpad_down"
+commands = ["scroll_steps(amount=-3)"]
+
+[[action]]
+name = "scroll_mode_exit"
+mode = "scroll"
+button = "start"
+commands = ['mode(name="desktop")']
+
+[[action]]
+name = "scroll_mode_exit_back"
+mode = "scroll"
+button = "back"
+commands = ['mode(name="desktop")']
+
+# --- Mode média ----------------------------------------------------------
+
+[[action]]
+name = "media_play_pause"
+mode = "media"
+button = "a"
+commands = ['media(action="play_pause")']
+
+[[action]]
+name = "media_next"
+mode = "media"
+button = "b"
+commands = ['media(action="next")']
+
+[[action]]
+name = "media_previous"
+mode = "media"
+button = "x"
+commands = ['media(action="previous")']
+
+[[action]]
+name = "media_mute"
+mode = "media"
+button = "y"
+commands = ['volume(action="mute")']
+
+[[action]]
+name = "volume_up"
+mode = "media"
+button = "dpad_up"
+commands = ['volume(action="up")']
+
+[[action]]
+name = "volume_down"
+mode = "media"
+button = "dpad_down"
+commands = ['volume(action="down")']
+
+[[action]]
+name = "media_cursor"
+label = "Curseur en mode média"
+mode = "media"
+button = "left_stick"
+trigger = "analog"
+commands = ['move(speed=750, curve=1.8, deadzone=0.18)']
+
+[[action]]
+name = "media_exit"
+mode = "media"
+button = "start"
+commands = ['mode(name="desktop")']
+
+[[action]]
+name = "media_exit_back"
+mode = "media"
+button = "back"
+commands = ['mode(name="desktop")']
+
+# --- Actions globales (tous les modes) -----------------------------------
+
+[[action]]
+name = "toggle_joy"
+label = "Activer/désactiver Joy"
+mode = "*"
+button = "guide"
+commands = ['joy(value="toggle")']

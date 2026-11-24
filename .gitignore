@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Build artifacts
+build/
+dist/
+*.spec.bak
+/Joyflow.exe
+
+# Runtime data (user content is kept, generated files are ignored)
+data/joyflow.db
+data/joyflow.db-*
+data/logs/
+
+# Local environment secrets
+.env
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.lnk
+*.log

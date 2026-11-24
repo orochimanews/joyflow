@@ -1,0 +1,46 @@
+# Mapping de la manette.
+# Les index correspondent aux valeurs brutes de SDL/pygame.
+# Ce fichier est fait pour les manettes génériques : ajuste les index si un
+# bouton ne réagit pas comme prévu (la page « Manette » de Joyflow affiche les
+# index bruts en temps réel).
+
+[device]
+index = 0
+# Filtre optionnel sur le nom du périphérique (sous-chaîne, vide = tout accepter)
+name = ""
+
+[buttons]
+a = 0
+b = 1
+x = 2
+y = 3
+lb = 4
+rb = 5
+back = 6
+start = 7
+guide = 8
+l3 = 9
+r3 = 10
+
+[hat]
+# Croix directionnelle lue depuis le chapeau (hat) SDL numéro 0
+index = 0
+
+[axes]
+left_x = 0
+left_y = 1
+right_x = 2
+right_y = 3
+lt = 4
+rt = 5
+
+[invert]
+# Mets true si un axe est inversé, par exemple :
+# left_y = true
+
+[triggers]
+# Valeur brute au repos : -1.0 sur la plupart des manettes XInput,
+# 0.0 sur certaines manettes DirectInput.
+raw_min = -1.0
+# Seuil utilisé quand une gâchette sert de bouton.
+threshold = 0.5

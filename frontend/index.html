@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Joyflow</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <script>
+      // Apply the last known theme before first paint to avoid a bright flash.
+      try {
+        const cached = localStorage.getItem("joyflow-theme");
+        if (cached === "light" || cached === "dark") {
+          document.documentElement.dataset.theme = cached;
+        }
+      } catch (error) {
+        /* localStorage may be unavailable; ignore. */
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#view">Aller au contenu</a>
+    <header class="topbar" id="topbar">
+      <a class="brand" href="#/accueil" aria-label="Joyflow, accueil">
+        <span class="brand-icon" id="brand-icon"></span>
+        <span class="brand-name">Joyflow</span>
+      </a>
+      <nav class="main-nav" id="main-nav" aria-label="Navigation principale"></nav>
+      <div class="topbar-actions">
+        <button type="button" class="joy-pill" id="joy-pill" aria-pressed="false" title="Activer ou désactiver Joy">
+          <span class="joy-dot" aria-hidden="true"></span>
+          <span class="joy-label">Joy</span>
+        </button>
+        <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Changer de thème" title="Changer de thème"></button>
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="main-nav"></button>
+      </div>
+    </header>
+    <main id="view" class="view" tabindex="-1"></main>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <div id="modal-root"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import pytest
+
+from joyflow.domain.commands import COMMANDS, CommandError, parse_command, parse_commands
+
+
+def test_parse_command_with_defaults():
+    call = parse_command("click")
+    assert call.name == "click"
+    assert call.params == {"button": "left", "count": 1, "interval": 60}
+
+
+def test_parse_command_quoted_values_and_numbers():
+    call = parse_command('move(speed=950.5, curve=2, deadzone=0.2, invert_x=true)')
+    assert call.params["speed"] == 950.5
+    assert call.params["curve"] == 2.0
+    assert call.params["invert_x"] is True
+
+
+def test_string_value_can_contain_commas_and_parentheses():
+    call = parse_command('key(keys="ctrl+shift+esc")')
+    assert call.params["keys"] == "ctrl+shift+esc"
+    call = parse_command('text(value="Bonjour, (monde) !")')
+    assert call.params["value"] == "Bonjour, (monde) !"
+
+
+def test_escaped_quotes_in_string():
+    call = parse_command('text(value="un \\"mot\\" ici")')
+    assert call.params["value"] == 'un "mot" ici'
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "unknown_command()",
+        "click(button=left)",
+        "click(unknown=1)",
+        'sleep(ms="100")',
+        "sleep(ms=100, ms=200)",
+        'click(button="fourth")',
+        "sleep(ms=-1)",
+        "key()",
+        "mode()",
+        "click(",
+        'click(button="left"',
+        "click(",
+        "",
+    ],
+)
+def test_invalid_commands_raise(raw):
+    with pytest.raises(CommandError):
+        parse_command(raw)
+
+
+def test_parse_commands_collects_errors():
+    calls, errors = parse_commands(["click", "nope()", "sleep(ms=10)"])
+    assert [call.name for call in calls] == ["click", "sleep"]
+    assert len(errors) == 1
+    assert "nope" in errors[0]
+
+
+def test_every_registered_example_parses():
+    for name, spec in COMMANDS.items():
+        call = parse_command(spec.example)
+        assert call.name == name
+        stored = {param.name for param in spec.params}
+        assert set(call.params).issubset(stored)
+        assert all(param.name in call.params for param in spec.params)
+
+
+def test_unknown_parameter_lists_allowed_names():
+    with pytest.raises(CommandError) as exc:
+        parse_command("move(speedd=100)")
+    assert "unknown parameter" in str(exc.value)
+    assert "speed" in str(exc.value)

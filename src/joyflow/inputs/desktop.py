@@ -1,0 +1,217 @@
+"""Desktop input abstraction.
+
+Concrete implementation uses pynput on Windows. Tests inject a fake backend,
+and another backend (e.g. SendInput) could replace it without touching the
+engine.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from typing import Any, Protocol
+
+LOGGER = logging.getLogger("joyflow.desktop")
+
+MOUSE_BUTTONS = ("left", "middle", "right")
+
+KEY_ALIASES = {
+    "control": "ctrl",
+    "ctrl": "ctrl",
+    "win": "cmd",
+    "windows": "cmd",
+    "super": "cmd",
+    "meta": "cmd",
+    "escape": "esc",
+    "return": "enter",
+    "del": "delete",
+    "pgup": "page_up",
+    "pgdn": "page_down",
+    "ins": "insert",
+    "prtsc": "print_screen",
+    "volume_up": "media_volume_up",
+    "volume_down": "media_volume_down",
+    "volume_mute": "media_volume_mute",
+    "play_pause": "media_play_pause",
+    "next_track": "media_next",
+    "previous_track": "media_previous",
+}
+
+MEDIA_KEYS = {
+    "play_pause": "media_play_pause",
+    "next": "media_next",
+    "previous": "media_previous",
+    "mute": "media_volume_mute",
+}
+
+VOLUME_KEYS = {
+    "up": "media_volume_up",
+    "down": "media_volume_down",
+    "mute": "media_volume_mute",
+}
+
+
+class DesktopInput(Protocol):
+    def move_relative(self, dx: int, dy: int) -> None: ...
+
+    def click(self, button: str, count: int, interval_ms: int) -> None: ...
+
+    def press(self, button: str) -> None: ...
+
+    def release(self, button: str) -> None: ...
+
+    def scroll(self, steps: int) -> None: ...
+
+    def hotkey(self, keys: str) -> None: ...
+
+    def type_text(self, text: str) -> None: ...
+
+    def media_key(self, key: str) -> None: ...
+
+    def open_target(self, target: str) -> None: ...
+
+
+class PynputDesktop:
+    """Windows desktop backend based on pynput (SendInput under the hood)."""
+
+    def __init__(self) -> None:
+        from pynput.keyboard import Controller as KeyboardController
+        from pynput.mouse import Controller as MouseController
+
+        self._mouse = MouseController()
+        self._keyboard = KeyboardController()
+        self._lock = threading.RLock()
+
+    # -- mouse --------------------------------------------------------
+    def move_relative(self, dx: int, dy: int) -> None:
+        if dx == 0 and dy == 0:
+            return
+        with self._lock:
+            self._mouse.move(int(dx), int(dy))
+
+    def click(self, button: str, count: int, interval_ms: int) -> None:
+        from pynput.mouse import Button
+
+        target = getattr(Button, button, Button.left)
+        with self._lock:
+            for index in range(max(1, count)):
+                self._mouse.click(target)
+                if index + 1 < count and interval_ms > 0:
+                    time.sleep(interval_ms / 1000.0)
+
+    def press(self, button: str) -> None:
+        from pynput.mouse import Button
+
+        with self._lock:
+            self._mouse.press(getattr(Button, button, Button.left))
+
+    def release(self, button: str) -> None:
+        from pynput.mouse import Button
+
+        with self._lock:
+            self._mouse.release(getattr(Button, button, Button.left))
+
+    def scroll(self, steps: int) -> None:
+        if steps == 0:
+            return
+        with self._lock:
+            self._mouse.scroll(0, int(steps))
+
+    # -- keyboard -----------------------------------------------------
+    def _resolve_key(self, token: str) -> Any:
+        from pynput.keyboard import Key
+
+        lowered = token.strip().lower()
+        lowered = KEY_ALIASES.get(lowered, lowered)
+        if len(lowered) == 1:
+            return lowered
+        key = getattr(Key, lowered, None)
+        if key is None:
+            raise ValueError(f"unknown key name '{token}'")
+        return key
+
+    def hotkey(self, keys: str) -> None:
+        tokens = [token for token in keys.split("+") if token.strip()]
+        if not tokens:
+            raise ValueError("empty key combination")
+        resolved = [self._resolve_key(token) for token in tokens]
+        with self._lock:
+            for key in resolved:
+                self._keyboard.press(key)
+            for key in reversed(resolved):
+                self._keyboard.release(key)
+
+    def type_text(self, text: str) -> None:
+        with self._lock:
+            self._keyboard.type(text)
+
+    def media_key(self, key: str) -> None:
+        with self._lock:
+            self._keyboard.press(self._resolve_key(key))
+            self._keyboard.release(self._resolve_key(key))
+
+    # -- system -------------------------------------------------------
+    def open_target(self, target: str) -> None:
+        target = target.strip()
+        if not target:
+            raise ValueError("empty target")
+        LOGGER.info("Opening target: %s", target)
+        if sys.platform == "win32":
+            os.startfile(target)  # type: ignore[attr-defined]  # noqa: S606
+        elif target.startswith(("http://", "https://")):
+            webbrowser.open(target)
+        else:
+            subprocess.Popen([target])  # noqa: S603
+
+
+class FakeDesktop:
+    """Recording backend used by tests and dry-run mode."""
+
+    def __init__(self) -> None:
+        self.moves: list[tuple[int, int]] = []
+        self.clicks: list[tuple[str, int]] = []
+        self.pressed: list[str] = []
+        self.released: list[str] = []
+        self.scrolls: list[int] = []
+        self.hotkeys: list[str] = []
+        self.texts: list[str] = []
+        self.media: list[str] = []
+        self.opened: list[str] = []
+
+    def move_relative(self, dx: int, dy: int) -> None:
+        self.moves.append((dx, dy))
+
+    def click(self, button: str, count: int, interval_ms: int) -> None:
+        self.clicks.append((button, count))
+
+    def press(self, button: str) -> None:
+        self.pressed.append(button)
+
+    def release(self, button: str) -> None:
+        self.released.append(button)
+
+    def scroll(self, steps: int) -> None:
+        self.scrolls.append(steps)
+
+    def hotkey(self, keys: str) -> None:
+        self.hotkeys.append(keys)
+
+    def type_text(self, text: str) -> None:
+        self.texts.append(text)
+
+    def media_key(self, key: str) -> None:
+        self.media.append(key)
+
+    def open_target(self, target: str) -> None:
+        self.opened.append(target)
+
+    @property
+    def cursor(self) -> tuple[int, int]:
+        x = sum(dx for dx, _ in self.moves)
+        y = sum(dy for _, dy in self.moves)
+        return x, y

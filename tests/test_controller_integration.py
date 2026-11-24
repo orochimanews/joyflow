@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import time
+
+from joyflow.domain.gamepad_state import GamepadState
+from joyflow.inputs.desktop import FakeDesktop
+from joyflow.inputs.gamepad import FakeGamepad
+from joyflow.services.context import build_context
+from tests.conftest import wait_for
+
+
+def make_context(config, pad: FakeGamepad, desktop: FakeDesktop):
+    return build_context(
+        config,
+        gamepad_factory=lambda mapping: pad,
+        desktop_factory=lambda: desktop,
+        enable_global_hotkeys=False,
+    )
+
+
+def test_real_controller_pipeline(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        assert wait_for(lambda: ctx.controller.status()["gamepad"]["name"] == "Fake Pad")
+
+        pad.feed(GamepadState(buttons=frozenset({"a"})))
+        assert wait_for(lambda: desktop.clicks == [("left", 1)])
+        pad.feed(GamepadState())
+
+        # Start -> media mode, then A -> media play/pause.
+        pad.feed(GamepadState(buttons=frozenset({"start"})))
+        assert wait_for(lambda: ctx.controller.status()["mode"] == "media")
+        pad.feed(GamepadState())
+        time.sleep(0.05)
+        pad.feed(GamepadState(buttons=frozenset({"a"})))
+        assert wait_for(lambda: desktop.media == ["media_play_pause"])
+        pad.feed(GamepadState())
+        assert wait_for(lambda: ctx.controller.status()["mode"] == "media")
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_guide_toggles_joy_and_blocks_clicks(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        pad.feed(GamepadState(buttons=frozenset({"guide"})))
+        assert wait_for(lambda: ctx.controller.status()["joy_enabled"] is False)
+        pad.feed(GamepadState())
+        time.sleep(0.05)
+        pad.feed(GamepadState(buttons=frozenset({"a"})))
+        time.sleep(0.15)
+        assert desktop.clicks == []
+        pad.feed(GamepadState())
+        time.sleep(0.1)
+
+        assert ctx.controller.set_joy(True) is True
+        pad.feed(GamepadState(buttons=frozenset({"a"})))
+        assert wait_for(lambda: desktop.clicks == [("left", 1)])
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_profile_activation_swaps_bindings(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        ctx.profiles.create("alternate")
+        # The alternate profile is a copy, so A still clicks. Move its binding
+        # to an unused button to prove the engine swapped profiles.
+        actions_path = config.data_dir / "alternate" / "actions.toml"
+        actions_path.write_text(
+            actions_path.read_text(encoding="utf-8").replace(
+                'button = "a"', 'button = "r3"'
+            ),
+            encoding="utf-8",
+        )
+        assert ctx.controller.activate_profile("alternate") is True
+        assert wait_for(lambda: ctx.controller.status()["profile"] == "alternate")
+
+        pad.feed(GamepadState(buttons=frozenset({"a"})))
+        time.sleep(0.15)
+        assert desktop.clicks == []
+        pad.feed(GamepadState())
+        time.sleep(0.1)
+
+        pad.feed(GamepadState(buttons=frozenset({"r3"})))
+        assert wait_for(lambda: desktop.clicks == [("left", 1)])
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_stats_and_events_are_recorded(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        pad.feed(GamepadState(buttons=frozenset({"a"})))
+        assert wait_for(lambda: desktop.clicks)
+        assert wait_for(lambda: ctx.database.top_actions())
+        events = ctx.database.recent_events(limit=20)
+        assert any("Démarrage" in event["message"] for event in events)
+        assert wait_for(lambda: any(stat["name"] == "click_left" for stat in ctx.database.top_actions()))
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_missing_profile_falls_back_to_afirst(config):
+    ctx = build_context(
+        config,
+        gamepad_factory=lambda mapping: FakeGamepad(),
+        desktop_factory=FakeDesktop,
+        enable_global_hotkeys=False,
+    )
+    config.data_dir.joinpath("settings.toml").write_text(
+        '[app]\nprofile = "does-not-exist"\njoy_on_start = true\n',
+        encoding="utf-8",
+    )
+    ctx.settings_store.load()
+    ctx.controller.start()
+    try:
+        assert ctx.controller.status()["profile"] == "afirst"
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
