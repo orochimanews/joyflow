@@ -1,0 +1,88 @@
+# Décisions techniques
+
+## ADR-001 — pygame/SDL2 pour la manette
+
+**Décision** : lire la manette via pygame 2 (SDL2), en mappant les index bruts.
+
+**Pourquoi** : supporte XInput et DirectInput, hotplug, hats, axes ; wheels
+Windows fiables ; pas de compilation. Les mappings propriétaires (vgamepad,
+inputs, XInput ctypes) couvrent moins de manettes génériques.
+
+**Conséquences** : il faut pomper les événements SDL (thème du driver `dummy`
+pour rester headless), et fournir un mapping configurable par profil. Une
+manette PlayStation est reconnue comme périphérique SDL mais ses libellés
+peuvent différer : les alias (`cross`, `l1`...) et la page Manette compensent.
+
+## ADR-002 — pynput pour souris/clavier
+
+**Décision** : backend `PynputDesktop` derrière l'interface `DesktopInput`.
+
+**Pourquoi** : API simple, injection via SendInput, raccourcis et touches média
+intégrés, pas de service natif à compiler. Remplaçable par une implémentation
+ctypes/SendInput si besoin d'exclusions ou de jeux.
+
+## ADR-003 — FastAPI + Pywebview + Vite/Vanilla
+
+**Décision** : UI web locale servie par FastAPI, affichée dans Pywebview ;
+CustomTkinter seulement en secours.
+
+**Pourquoi** : design responsive, thèmes, itération rapide, même UI testable
+dans un navigateur. FastAPI fournit la validation et la doc OpenAPI. Vanilla JS
+évite le poids d'un framework pour 7 pages.
+
+**Conséquences** : deux processus en dev (Vite + API), gestion du port et du
+fallback navigateur. Pas d'accès direct aux API navigateur sensibles ;
+l'injection passe par le backend local.
+
+## ADR-004 — TOML : profils lus, settings réécrits
+
+**Décision** : `actions.toml`/`gamepad.toml`/`profile.toml` sont la source de
+vérité, jamais réécrits par l'UI. `settings.toml` est géré par l'application.
+
+**Pourquoi** : préserver les commentaires et l'édition manuelle. Les profils
+sont du contenu utilisateur, les settings un état applicatif.
+
+**Conséquences** : les commentaires de `settings.toml` sont perdus à chaque
+sauvegarde UI ; les profils ne se rechargent pas automatiquement (bouton
+Recharger / commande).
+
+## ADR-005 — DSL de commandes en chaînes
+
+**Décision** : `commands = ['click(button="left")', "sleep(ms=100)"]`.
+
+**Pourquoi** : compact et lisible dans TOML, facile à documenter et à valider.
+Un parseur strict avec registre de paramètres détecte les fautes de frappe.
+
+**Alternatives rejetées** : tables inline `{cmd="click", button="left"}`
+(verbeux, moins agréable) ; JSON (moins TOML-native).
+
+## ADR-006 — Threads dédiés
+
+**Décision** : thread contrôleur 125 Hz + worker d'actions + uvicorn.
+
+**Pourquoi** : `sleep` ou une action lente ne doit pas geler le curseur ; SDL
+doit être pompé régulièrement ; l'API doit rester réactive. Les mouvements
+analogiques restent inline pour utiliser le dernier vecteur.
+
+**Conséquences** : verrous et `release_all()` obligatoires lors des transitions
+(désactivation, déconnexion, erreur) pour éviter une souris bloquée.
+
+## ADR-007 — PyInstaller one-file
+
+**Décision** : un exe unique, UI et ressources embarquées, données à la racine.
+
+**Pourquoi** : simplicité de distribution ; le dossier `data/` partagé évite de
+dupliquer les profils entre dev et build.
+
+**Conséquences** : démarrage un peu plus lent, taille ~80–120 Mo. WebView2 doit
+être présent. L'exe non signé déclenche SmartScreen.
+
+## ADR-008 — SQLite pour journal/stats
+
+**Décision** : SQLModel + SQLite, tables `event_log` et `action_stat`.
+
+**Pourquoi** : requêtes simples, zéro service externe, lisibilité et tests
+faciles. Les stats servent le tableau de bord.
+
+**Conséquences** : pas de migrations versionnées ; purge manuelle à prévoir si
+le journal devient gros.
