@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from joyflow.paths import project_root
 
 if TYPE_CHECKING:
+    from joyflow.services.keyboard import KeyboardOverlay
     from joyflow.services.overlay import MacroPicker
 
 LOGGER = logging.getLogger("joyflow.window")
@@ -19,7 +20,13 @@ def app_icon_path() -> str | None:
     return str(candidate) if candidate.exists() else None
 
 
-def run_window(url: str, *, debug: bool = False, picker: MacroPicker | None = None) -> None:
+def run_window(
+    url: str,
+    *,
+    debug: bool = False,
+    picker: MacroPicker | None = None,
+    keyboard: KeyboardOverlay | None = None,
+) -> None:
     """Open the main window (blocking until the user closes it)."""
     import webview
 
@@ -37,9 +44,12 @@ def run_window(url: str, *, debug: bool = False, picker: MacroPicker | None = No
     icon = app_icon_path()
 
     def _on_loop_ready() -> None:
-        # The GUI loop is up: runtime overlays (macro picker) may now open.
+        # The GUI loop is up: runtime overlays (macro picker, virtual
+        # keyboard) may now open.
         if picker is not None:
             picker.mark_loop_running()
+        if keyboard is not None:
+            keyboard.mark_loop_running()
 
     webview.start(
         _on_loop_ready,

@@ -48,6 +48,8 @@ class ControlApi(Protocol):
 
     def run_macro(self, name: str) -> bool: ...
 
+    def show_keyboard(self, value: str, layout: str, scale: float, position: str) -> bool: ...
+
 
 @dataclass
 class _AnalogState:
@@ -293,6 +295,15 @@ class RoutineExecutor:
             self._emit("info", "profile", str(call.get("message", "")))
         elif name == "macro":
             self._run_macro(call)
+        elif name == "keyboard":
+            # Best effort like macro(): the service logs a warning in headless
+            # mode instead of failing the chain.
+            self._controls.show_keyboard(
+                str(call.get("value", "toggle")),
+                str(call.get("layout", "azerty")),
+                float(call.get("scale", 1.0)),
+                str(call.get("position", "center")),
+            )
         elif name in {"move", "scroll"}:
             raise ValueError("commande analogique utilisée dans une action bouton")
         else:  # pragma: no cover - parser prevents this

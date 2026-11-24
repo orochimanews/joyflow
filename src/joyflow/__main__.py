@@ -152,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
                     window_url,
                     debug=args.devtools,
                     picker=context.controller.macro_picker,
+                    keyboard=context.controller.keyboard_overlay,
                 )
             except Exception as exc:  # noqa: BLE001 - webview may be unavailable
                 logger.exception("Unable to open the desktop window")

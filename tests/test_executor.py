@@ -23,6 +23,7 @@ class FakeControls:
         self.refreshed = 0
         self.refresh_ok = True
         self.exit_requests: list[bool] = []
+        self.keyboard_calls: list[tuple[str, str, float, str]] = []
 
     def set_mode(self, name: str) -> bool:
         self.modes.append(name)
@@ -58,6 +59,10 @@ class FakeControls:
     def run_macro(self, name: str) -> bool:
         self.macros_run.append(name)
         return name == "capture"
+
+    def show_keyboard(self, value: str, layout: str, scale: float, position: str) -> bool:
+        self.keyboard_calls.append((value, layout, scale, position))
+        return True
 
 
 def action(*commands: str, name: str = "test") -> ActionDef:
@@ -356,6 +361,21 @@ def test_macro_unknown_name_fails_chain(setup):
     wait_idle(executor)
     assert controls.macros_run == ["nope"]
     assert any("macro inconnue" in message for _, _, message in events)
+
+
+def test_keyboard_command_passes_options_to_controls(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action("keyboard()"))
+    executor.submit(
+        action('keyboard(value="on", layout="qwerty", scale=1.5, position="bottom")')
+    )
+    executor.submit(action('keyboard(value="off")'))
+    wait_idle(executor)
+    assert controls.keyboard_calls == [
+        ("toggle", "azerty", 1.0, "center"),
+        ("on", "qwerty", 1.5, "bottom"),
+        ("off", "azerty", 1.0, "center"),
+    ]
 
 
 def test_refresh_quit_restart_delegate_to_controls(setup):

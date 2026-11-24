@@ -151,6 +151,55 @@ Tape un texte dans la fenêtre active.
 
 Exemple : `text(value="Bonjour")`
 
+### `keyboard`
+
+Affiche ou masque le **clavier virtuel** : un panneau toujours au premier plan
+dont on clique les touches avec le curseur. Chaque touche tapée écrit son
+caractère dans la fenêtre active — le panneau ne prend jamais le focus
+(`WS_EX_NOACTIVATE`), le curseur texte reste où il est et la saisie arrive au
+bon endroit.
+
+Le clavier **reste ouvert** jusqu'à fermeture explicite : touche ✕ du panneau
+(agrandie), ou nouvel appel de la commande (bascule). Contrairement au
+sélecteur de macros, cliquer une touche ne le referme jamais. La touche ⇧
+majuscule vaut pour le caractère suivant (relâchement automatique).
+
+Une rangée de **raccourcis utiles** complète les lettres, cliquable comme les
+autres touches :
+
+| Touche | Raccourci |
+|---|---|
+| `Copier` / `Couper` / `Coller` | Ctrl+C / Ctrl+X / Ctrl+V |
+| `Ligne` | Sélectionner la ligne entière (Début puis Maj+Fin) |
+| `Annuler` | Ctrl+Z |
+| `Tab` / `Échap` | Tabulation / Échap |
+| `Début` / `Fin` / `Alt+Tab` | Début de ligne / fin de ligne / basculer de fenêtre |
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `value` | `toggle`, `on`, `off` | `toggle` | Basculer, afficher ou masquer |
+| `layout` | `azerty`, `qwerty` | `azerty` | Disposition des touches |
+| `scale` | nombre 0.5..2.0 | `1` | Taille (1 = grand, facile à viser) |
+| `position` | `center`, `bottom`, `top`, `left`, `right` | `center` | Placement à l'écran |
+
+Rappuyer sur le bouton lié referme le panneau. Les options s'appliquent à
+l'ouverture : rappeler la commande avec d'autres options pendant qu'il est
+affiché reconstruit le panneau. Nécessite la fenêtre Joyflow : en mode
+`--headless` la commande journalise un avertissement et ne bloque jamais.
+
+Exemples :
+
+```toml
+[[action]]
+name = "clavier"
+mode = "*"
+button = "r3"
+commands = ['keyboard(value="toggle")']
+
+# Grand clavier en bas de l'écran, disposition QWERTY
+commands = ['keyboard(value="on", layout="qwerty", scale=1.4, position="bottom")']
+```
+
 ## Enchaînement
 
 ### `sleep`

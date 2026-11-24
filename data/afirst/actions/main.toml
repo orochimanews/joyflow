@@ -74,12 +74,6 @@ button = "back"
 commands = ['key(keys="up")']
 
 [[action]]
-name = "arrow_do"
-mode = "main"
-button = "dpad_down"
-commands = ['key(keys="ctrl+tab")']
-
-[[action]]
 name = "arrow_left"
 mode = "main"
 button = "dpad_left"
@@ -90,6 +84,12 @@ name = "arrow_right"
 mode = "main"
 button = "dpad_right"
 commands = ['key(keys="enter")']
+
+[[action]]
+name = "arrow_down"
+mode = "main"
+button = "dpad_down"
+commands = ['keyboard(value="toggle")']
 
 
 

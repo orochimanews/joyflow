@@ -7,6 +7,7 @@ from joyflow.domain.gamepad_state import GamepadState
 from joyflow.inputs.desktop import FakeDesktop
 from joyflow.inputs.gamepad import FakeGamepad
 from joyflow.services.context import build_context
+from joyflow.services.keyboard import KeyboardOverlay, KeyboardRequest
 from joyflow.services.overlay import MacroPicker, OverlayRequest
 from tests.conftest import wait_for
 
@@ -177,6 +178,88 @@ def test_show_macro_picker_second_press_closes_panel(config):
         assert len(panels) == 2
         events = ctx.database.recent_events(limit=50)
         assert any("Sélecteur de macros annulé" in event["message"] for event in events)
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+@dataclass
+class FakeKeyboardPanel:
+    """Stand-in for the Tk keyboard panel: no real window during tests."""
+
+    request: KeyboardRequest
+    closed: bool = False
+
+    def start(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_keyboard_without_window_warns_and_never_blocks(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        # Tests run without a window loop: the panel is refused and the
+        # unavailability is logged, but the command never fails the chain.
+        assert ctx.controller.show_keyboard("toggle") is False
+        assert ctx.controller.keyboard_overlay.is_open is False
+        events = ctx.database.recent_events(limit=50)
+        assert any("Clavier virtuel indisponible" in event["message"] for event in events)
+        # Hiding while nothing is open is still a success.
+        assert ctx.controller.show_keyboard("off") is True
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_keyboard_toggle_opens_types_and_closes(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+
+    panels: list[FakeKeyboardPanel] = []
+
+    def factory(request: KeyboardRequest) -> FakeKeyboardPanel:
+        panel = FakeKeyboardPanel(request)
+        panels.append(panel)
+        return panel
+
+    keyboard = KeyboardOverlay(window_factory=factory)
+    keyboard.mark_loop_running()
+    ctx.controller._keyboard = keyboard
+    ctx.controller.start()
+    try:
+        # First press: the panel opens; a typed key goes to the desktop
+        # backend (it would land in the focused window).
+        assert ctx.controller.show_keyboard("toggle") is True
+        assert keyboard.is_open is True
+        assert len(panels) == 1
+        panels[0].request.on_char("a")
+        assert desktop.texts == ["a"]
+        # A utility key (hotkey: prefix) runs the combo instead of typing.
+        panels[0].request.on_char("hotkey:ctrl+c")
+        assert desktop.hotkeys == ["ctrl+c"]
+        # A sequence of combos runs in order (sélectionner la ligne entière).
+        panels[0].request.on_char("hotkey:home,shift+end")
+        assert desktop.hotkeys == ["ctrl+c", "home", "shift+end"]
+        # Typing never closes the keyboard: the user decides.
+        assert keyboard.is_open is True
+        # Second press: toggle — the panel closes.
+        assert ctx.controller.show_keyboard("toggle") is True
+        assert keyboard.is_open is False
+        assert panels[0].closed is True
+        # Third press: a fresh panel opens.
+        assert ctx.controller.show_keyboard("toggle") is True
+        assert len(panels) == 2
+        # ✕ corner on the panel: the session is dropped and journaled.
+        panels[1].request.on_close()
+        assert keyboard.is_open is False
+        events = ctx.database.recent_events(limit=60)
+        assert any("Clavier virtuel masqué" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
         ctx.database.close()

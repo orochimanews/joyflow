@@ -5,6 +5,12 @@
 # commands : une ou plusieurs commandes (voir commands.md, pas de move/scroll)
 # enabled  : true (défaut) ou false
 
+
+[[macro]]
+name = "keywin"
+commands = ['key(keys="win+ctrl+o")']
+
+
 [[macro]]
 name = "text_macro"
 commands = [
@@ -14,6 +20,11 @@ commands = [
 [[macro]]
 name = "console_ici"
 commands = ['open_console()']
+
+[[macro]]
+name = "clavier"
+label = "Clavier virtuel"
+commands = ['keyboard(value="toggle")']
 
 # Contrôle de l'application elle-même.
 # `quit` ferme Joyflow : à n'utiliser que si tu peux le relancer

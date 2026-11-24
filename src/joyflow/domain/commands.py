@@ -199,6 +199,18 @@ COMMANDS: dict[str, CommandSpec] = {
         example='text(value="Bonjour")',
         params=(_p("value", "str", "Texte à taper.", required=True),),
     ),
+    "keyboard": CommandSpec(
+        name="keyboard",
+        summary="Affiche ou masque le clavier virtuel (touches cliquables au curseur).",
+        category="keyboard",
+        example='keyboard(value="toggle")',
+        params=(
+            _p("value", "str", "Action à appliquer.", "toggle", choices=("toggle", "on", "off")),
+            _p("layout", "str", "Disposition des touches.", "azerty", choices=("azerty", "qwerty")),
+            _p("scale", "float", "Taille du clavier (1 = grand par défaut).", 1.0, minimum=0.5, maximum=2.0),
+            _p("position", "str", "Placement à l'écran.", "center", choices=("center", "bottom", "top", "left", "right")),
+        ),
+    ),
     "sleep": CommandSpec(
         name="sleep",
         summary="Pause la chaîne de commandes.",

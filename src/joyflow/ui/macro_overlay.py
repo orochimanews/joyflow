@@ -131,6 +131,7 @@ class MacroOverlayPanel:
         self._hover = -1
         self._finished = False
         self._focus_armed = False
+        self._fg_before = 0
 
     # -- lifecycle ------------------------------------------------------
     def start(self) -> None:
@@ -218,6 +219,7 @@ class MacroOverlayPanel:
         self._canvas.config(width=width, height=height)
         self._draw(width)
         self._root.after(250, lambda: setattr(self, "_focus_armed", True))
+        self._fg_before = self._foreground_hwnd()
         self._root.deiconify()
         # Re-assert topmost after mapping: on Windows the flag set before
         # withdraw() can be lost when the borderless window is remapped.
@@ -355,8 +357,10 @@ class MacroOverlayPanel:
         # Clicking another window dismisses the panel, like the former
         # "clic à côté pour annuler" of the fullscreen page. The delay at
         # startup skips the focus settling of the window creation itself.
+        # The focus is NOT restored in that case: the user deliberately chose
+        # another window.
         if self._focus_armed:
-            self._cancel()
+            self._cancel(restore=False)
 
     # -- completion ------------------------------------------------------
     def _pick(self, index: int) -> None:
@@ -365,14 +369,45 @@ class MacroOverlayPanel:
         self._finished = True
         name = self._macros[index].name
         self._shutdown()
+        self._restore_foreground()
         self._run_callback("pick", self._on_pick, name)
 
-    def _cancel(self) -> None:
+    def _cancel(self, *, restore: bool = True) -> None:
         if self._finished:
             return
         self._finished = True
         self._shutdown()
+        if restore:
+            self._restore_foreground()
         self._run_callback("cancel", self._on_cancel)
+
+    @staticmethod
+    def _foreground_hwnd() -> int:
+        try:
+            import ctypes
+
+            return int(ctypes.windll.user32.GetForegroundWindow())
+        except Exception:  # noqa: BLE001 - no restore possible without ctypes
+            return 0
+
+    def _restore_foreground(self) -> None:
+        """Give the focus back to the window active before the picker opened.
+
+        The picker takes the focus to receive Escape and clicks; without this,
+        picking a command like ``keyboard()`` would leave the focus on Joyflow
+        and the virtual keyboard would type into its own window.
+        """
+        hwnd = self._fg_before
+        if not hwnd:
+            return
+        try:
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            if user32.IsWindow(hwnd) and user32.GetForegroundWindow() != hwnd:
+                user32.SetForegroundWindow(hwnd)
+        except Exception:  # noqa: BLE001 - Windows may refuse the switch
+            LOGGER.debug("Macro panel could not restore the foreground window", exc_info=True)
 
     def _shutdown(self) -> None:
         """Destroy the window now (called from the overlay thread only)."""

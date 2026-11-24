@@ -1,0 +1,667 @@
+"""On-screen virtual keyboard drawn on a Tk canvas.
+
+A borderless, always-on-top panel with clickable keys: clicking a key types
+its character through ``on_char`` (wired to the desktop backend of the app).
+The window is styled with ``WS_EX_NOACTIVATE`` so clicking it never steals
+the focus: the caret stays in the window being typed into and the synthesized
+keystrokes land there.
+
+Unlike the macro picker the keyboard stays open until the user closes it
+(✕ corner) or hides it with another ``keyboard()`` command — pressing a key
+never dismisses it. Options (layout, scale, position) are chosen by the
+``keyboard()`` command and applied when the panel is built.
+
+Same thread discipline as ``ui/overlay.py`` and ``ui/macro_overlay.py``: the
+window lives on its own daemon thread and the Tcl interpreter is freed on that
+very thread. Only the primary screen is supported. The window never takes
+keyboard focus, so Escape cannot work: closing goes through the ✕ corner or
+the ``keyboard()`` command.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import threading
+from collections.abc import Callable
+
+LOGGER = logging.getLogger("joyflow.ui.keyboard_overlay")
+
+_OPACITY = 0.92  # readable over bright windows, still shows what is behind
+
+# Layout, in logical units multiplied by ``scale``.
+_KEY_W = 58
+_KEY_H = 46
+_GAP = 7
+_PAD = 12
+_TITLE_H = 32
+_COLS = 10  # every regular row is exactly 10 keys wide
+_CLOSE_SIZE = 30  # the quit button is deliberately bigger than a key
+# Bottom row: fixed-width specials, the space bar fills what is left.
+_SPECIAL_W = {"shift": 88, "backspace": 88, "enter": 104}
+_BOTTOM_MARGIN = 72  # keeps the panel above the Windows taskbar
+_EDGE_MARGIN = 12
+
+_MIN_SCALE = 0.5
+_MAX_SCALE = 2.0
+_DEFAULT_SCALE = 1.0
+
+KEYBOARD_LAYOUTS = ("azerty", "qwerty")
+KEYBOARD_POSITIONS = ("center", "bottom", "top", "left", "right")
+
+# Special keys emit control characters understood by pynput typing.
+_SPECIAL_CHARS = {"space": " ", "backspace": "\b", "enter": "\n"}
+
+# Prefix marking a hotkey action emitted by the panel and executed by the
+# controller through ``DesktopInput.hotkey``: comma-separated pynput combos,
+# run in order ("hotkey:home,shift+end").
+HOTKEY_PREFIX = "hotkey:"
+
+# Bottom utility row (exactly _COLS keys, drawn on the regular grid): pairs of
+# (label, action) where an action is a hotkey sequence or a literal character.
+_UTILITY_ROW: tuple[tuple[str, str], ...] = (
+    ("Copier", HOTKEY_PREFIX + "ctrl+c"),
+    ("Couper", HOTKEY_PREFIX + "ctrl+x"),
+    ("Coller", HOTKEY_PREFIX + "ctrl+v"),
+    ("Ligne", HOTKEY_PREFIX + "home,shift+end"),
+    ("Annuler", HOTKEY_PREFIX + "ctrl+z"),
+    ("Tab", HOTKEY_PREFIX + "tab"),
+    ("Début", HOTKEY_PREFIX + "home"),
+    ("Fin", HOTKEY_PREFIX + "end"),
+    ("Échap", HOTKEY_PREFIX + "esc"),
+    ("Alt+Tab", HOTKEY_PREFIX + "alt+tab"),
+)
+
+# Row index of the utility keys, between the letters and the special keys.
+_UTILITY_ROW_INDEX = 4
+
+_POLL_MS = 40
+
+# Palette matching the web UI and the other overlays.
+_BG = "#0b0e14"
+_BORDER = "#2c3446"
+_BLOCK = "#161b26"
+_BLOCK_HOVER = "#1c2434"
+_ACCENT = "#54d6b6"
+_TEXT = "#e7ecf3"
+_MUTED = "#8b94a7"
+
+
+def _pair_row(chars: str, shifted: str | None = None) -> tuple[tuple[str, str], ...]:
+    """Pair every character with its shifted version (uppercase by default)."""
+    return tuple(
+        (char, shifted[index] if shifted else char.upper())
+        for index, char in enumerate(chars)
+    )
+
+
+# One regular key = (unshifted, shifted). Every layout has 4 regular rows of
+# exactly _COLS keys: digits, two letter rows, then letters + punctuation.
+_ROWS: dict[str, tuple[tuple[tuple[str, str], ...], ...]] = {
+    "azerty": (
+        _pair_row("1234567890", '&é"\'(-è_çà'),
+        _pair_row("azertyuiop"),
+        _pair_row("qsdfghjklm"),
+        _pair_row("wxcvbn") + ((",", "?"), (";", "."), (":", "/"), ("!", "§")),
+    ),
+    "qwerty": (
+        _pair_row("1234567890", "!@#$%^&*()"),
+        _pair_row("qwertyuiop"),
+        _pair_row("asdfghjkl;"),
+        _pair_row("zxcvbnm") + ((",", "<"), (".", ">"), ("/", "?")),
+    ),
+}
+
+
+def keyboard_rows(layout: str) -> tuple[tuple[tuple[str, str], ...], ...]:
+    """Regular key rows as ``(unshifted, shifted)`` pairs (4 rows × 10 keys)."""
+    rows = _ROWS.get(layout)
+    if rows is None:
+        raise ValueError(
+            f"disposition inconnue '{layout}' (choix : {', '.join(KEYBOARD_LAYOUTS)})"
+        )
+    return rows
+
+
+def utility_keys() -> tuple[tuple[str, str], ...]:
+    """The utility hotkey row as ``(label, action)`` — exactly _COLS keys."""
+    return _UTILITY_ROW
+
+
+def clamp_scale(scale: float) -> float:
+    """Clamp the requested scale to the supported range."""
+    try:
+        value = float(scale)
+    except (TypeError, ValueError):
+        return _DEFAULT_SCALE
+    if math.isnan(value) or math.isinf(value):
+        return _DEFAULT_SCALE
+    return max(_MIN_SCALE, min(_MAX_SCALE, value))
+
+
+def panel_size(layout: str, scale: float = 1.0) -> tuple[int, int]:
+    """Window size ``(width, height)`` for a layout at the given scale."""
+    keyboard_rows(layout)  # validate the layout early
+    s = clamp_scale(scale)
+    rows = 6  # digits, three letter rows, utility hotkeys, specials
+    width = 2 * _PAD * s + _COLS * _KEY_W * s + (_COLS - 1) * _GAP * s
+    height = _TITLE_H * s + rows * _KEY_H * s + (rows - 1) * _GAP * s + _PAD * s
+    return round(width), round(height)
+
+
+def key_rect(row: int, col: int, scale: float = 1.0) -> tuple[int, int, int, int]:
+    """Canvas rectangle ``(x0, y0, x1, y1)`` of the regular key ``(row, col)``."""
+    s = clamp_scale(scale)
+    x0 = _PAD * s + col * (_KEY_W * s + _GAP * s)
+    y0 = _TITLE_H * s + row * (_KEY_H * s + _GAP * s)
+    return round(x0), round(y0), round(x0 + _KEY_W * s), round(y0 + _KEY_H * s)
+
+
+def special_rects(width: int, scale: float = 1.0) -> dict[str, tuple[int, int, int, int]]:
+    """Rectangles of the bottom row: shift, space (fills), backspace, enter."""
+    s = clamp_scale(scale)
+    y0 = _TITLE_H * s + 5 * (_KEY_H * s + _GAP * s)
+    inner = width - 2 * _PAD * s
+    fixed = sum(w * s for w in _SPECIAL_W.values())
+    space_w = max(20.0, inner - fixed - 3 * _GAP * s)
+    x = _PAD * s
+    rects: dict[str, tuple[int, int, int, int]] = {}
+    for name in ("shift", "space", "backspace", "enter"):
+        w = space_w if name == "space" else _SPECIAL_W[name] * s
+        rects[name] = (round(x), round(y0), round(x + w), round(y0 + _KEY_H * s))
+        x += w + _GAP * s
+    return rects
+
+
+def close_rect(width: int, scale: float = 1.0) -> tuple[int, int, int, int]:
+    """Canvas rectangle of the ✕ close zone, inside the title row."""
+    s = clamp_scale(scale)
+    x1 = width - _PAD * s
+    cy = _TITLE_H * s / 2
+    size = _CLOSE_SIZE * s
+    return round(x1 - size), round(cy - size / 2), round(x1), round(cy + size / 2)
+
+
+def panel_origin(
+    width: int,
+    height: int,
+    screen_w: int,
+    screen_h: int,
+    position: str = "center",
+) -> tuple[int, int]:
+    """Top-left corner of the panel for the requested screen position."""
+    if position == "bottom":
+        x, y = (screen_w - width) // 2, screen_h - height - _BOTTOM_MARGIN
+    elif position == "top":
+        x, y = (screen_w - width) // 2, _EDGE_MARGIN
+    elif position == "left":
+        x, y = _EDGE_MARGIN, (screen_h - height) // 2
+    elif position == "right":
+        x, y = screen_w - width - _EDGE_MARGIN, (screen_h - height) // 2
+    else:  # center (also the fallback for unknown values)
+        x, y = (screen_w - width) // 2, (screen_h - height) // 2
+    return max(0, x), max(0, y)
+
+
+def _in_rect(px: float, py: float, rect: tuple[int, int, int, int]) -> bool:
+    x0, y0, x1, y1 = rect
+    return x0 <= px <= x1 and y0 <= py <= y1
+
+
+def hit_target(
+    px: float, py: float, layout: str, scale: float = 1.0
+) -> tuple[str, ...] | None:
+    """Element under ``(px, py)``: ``("key", r, c)``, ``("special", name)``,
+    ``("close",)`` or ``None``."""
+    width, _ = panel_size(layout, scale)
+    if _in_rect(px, py, close_rect(width, scale)):
+        return ("close",)
+    for row in range(4):
+        for col in range(_COLS):
+            if _in_rect(px, py, key_rect(row, col, scale)):
+                return ("key", row, col)
+    for col in range(len(_UTILITY_ROW)):
+        if _in_rect(px, py, key_rect(_UTILITY_ROW_INDEX, col, scale)):
+            return ("utility", col)
+    for name, rect in special_rects(width, scale).items():
+        if _in_rect(px, py, rect):
+            return ("special", name)
+    return None
+
+
+class KeyboardPanel:
+    """Semi-transparent virtual keyboard drawn on a Tk canvas.
+
+    ``on_char`` receives each typed character (letters, digits, symbols,
+    space, backspace as ``\\b``, enter as ``\\n``); ``on_close`` is called
+    when the user presses the ✕ corner. Both may be invoked from the overlay
+    thread. ``close`` is safe from any thread and waits (briefly) for the
+    window to disappear, unless it is called from the overlay thread itself.
+    """
+
+    def __init__(
+        self,
+        layout: str,
+        *,
+        scale: float = 1.0,
+        position: str = "center",
+        on_char: Callable[[str], None],
+        on_close: Callable[[], None],
+        opacity: float = _OPACITY,
+    ) -> None:
+        keyboard_rows(layout)  # raises on an unknown layout, before any Tk work
+        self._layout = layout
+        self._scale = clamp_scale(scale)
+        self._position = position if position in KEYBOARD_POSITIONS else "center"
+        self._on_char = on_char
+        self._on_close = on_close
+        self._opacity = opacity
+        self._closing = threading.Event()
+        self._thread: threading.Thread | None = None
+        # Touched by the overlay thread only, once the Tk window exists.
+        self._root = None
+        self._canvas = None
+        self._hover: tuple[str, ...] | None = None
+        self._shift = False
+        self._finished = False
+        self._fg_before = 0
+
+    # -- lifecycle ------------------------------------------------------
+    def start(self) -> None:
+        """Show the panel on a daemon thread; failures report ``on_close``."""
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="joyflow-keyboard", daemon=True
+        )
+        self._thread.start()
+
+    def close(self) -> None:
+        """Dismiss the panel; safe from any thread."""
+        self._closing.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
+
+    # -- window thread ---------------------------------------------------
+    def _run(self) -> None:
+        root = None
+        cancelled = False
+        try:
+            import tkinter as tk
+
+            # No module-level default root: it would keep a cross-thread
+            # reference to this window alive at process exit.
+            tk.NoDefaultRoot()
+            self._enable_thread_dpi_awareness()
+            root = tk.Tk()
+            self._root = root
+            root.overrideredirect(True)
+            root.attributes("-topmost", True)
+            root.withdraw()
+            self._canvas = tk.Canvas(root, highlightthickness=0, bd=0, bg=_BG)
+            self._canvas.pack(fill="both", expand=True)
+            self._bind()
+            self._show()
+            self._pump()
+            root.mainloop()
+        except Exception:  # noqa: BLE001 - a missing display must not hang the session
+            LOGGER.exception("Unable to open the virtual keyboard panel")
+            cancelled = not self._finished
+        finally:
+            # Free the Tcl interpreter on this very thread (see ui/overlay.py):
+            # letting another thread garbage-collect it crashes the process
+            # with "Tcl_AsyncDelete: async handler deleted by the wrong thread".
+            self._canvas = None
+            self._root = None
+            if root is not None:
+                try:
+                    root.destroy()
+                except Exception:  # noqa: BLE001 - already destroyed by the pump
+                    pass
+                del root
+        if cancelled:
+            self._run_callback("close", self._on_close)
+
+    def _enable_thread_dpi_awareness(self) -> None:
+        """Sharp rendering on scaled displays, without touching other threads."""
+        try:
+            import ctypes
+
+            ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))
+        except Exception:  # noqa: BLE001 - older Windows keeps the default scaling
+            LOGGER.debug("Thread DPI awareness unavailable for the keyboard", exc_info=True)
+
+    def _pump(self) -> None:
+        if self._closing.is_set():
+            self._shutdown()
+            return
+        # Tk can recreate the wrapper window while the map settles, silently
+        # dropping the anti-activation style: re-check it on every tick.
+        self._ensure_no_activate()
+        try:
+            self._root.after(_POLL_MS, self._pump)
+        except Exception:  # noqa: BLE001 - the window is already gone
+            pass
+
+    def _show(self) -> None:
+        width, height = panel_size(self._layout, self._scale)
+        screen_w = self._root.winfo_screenwidth()
+        screen_h = self._root.winfo_screenheight()
+        x, y = panel_origin(width, height, screen_w, screen_h, self._position)
+        self._fg_before = self._foreground_hwnd()
+        self._root.geometry(f"{width}x{height}+{x}+{y}")
+        self._root.attributes("-alpha", self._opacity)
+        self._canvas.config(width=width, height=height)
+        self._draw(width)
+        self._root.deiconify()
+        # Re-assert topmost after mapping (same Windows quirk as the macro
+        # panel); the no-activation style is (re)applied by the pump loop.
+        self._root.attributes("-topmost", True)
+        self._ensure_no_activate()
+        LOGGER.info(
+            "Keyboard panel shown %dx%d+%d+%d (%s, ×%g, %s)",
+            width, height, x, y, self._layout, self._scale, self._position,
+        )
+
+    @staticmethod
+    def _foreground_hwnd() -> int:
+        try:
+            import ctypes
+
+            return int(ctypes.windll.user32.GetForegroundWindow())
+        except Exception:  # noqa: BLE001 - no restore possible without ctypes
+            return 0
+
+    def _ensure_no_activate(self) -> None:
+        """Keep ``WS_EX_NOACTIVATE`` on the wrapper window, and never hold the
+        focus: clicking a key must not move the focus away from the window
+        being typed into, or the typed characters would land in the panel."""
+        root = self._root
+        if root is None:
+            return
+        try:
+            import ctypes
+
+            _GWL_EXSTYLE = -20
+            _WS_EX_NOACTIVATE = 0x08000000
+            _WS_EX_TOOLWINDOW = 0x00000080
+            _SWP_FRAMECHANGED = 0x0020
+            _SWP_NOMOVE = 0x0002
+            _SWP_NOSIZE = 0x0001
+            _SWP_NOZORDER = 0x0004
+            _SWP_NOACTIVATE = 0x0010
+            user32 = ctypes.windll.user32
+            hwnd = int(user32.GetParent(root.winfo_id()) or root.winfo_id())
+            if not hwnd:
+                return
+            wanted = _WS_EX_NOACTIVATE | _WS_EX_TOOLWINDOW
+            style = user32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE)
+            if style & wanted != wanted:
+                user32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, style | wanted)
+                user32.SetWindowPos(
+                    hwnd,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    _SWP_FRAMECHANGED
+                    | _SWP_NOMOVE
+                    | _SWP_NOSIZE
+                    | _SWP_NOZORDER
+                    | _SWP_NOACTIVATE,
+                )
+            if self._fg_before and user32.GetForegroundWindow() == hwnd:
+                self._restore_foreground(user32, hwnd)
+        except Exception:  # noqa: BLE001 - purely cosmetic window styles
+            LOGGER.debug("Keyboard window styles not applied", exc_info=True)
+
+    def _restore_foreground(self, user32, own_hwnd: int) -> None:  # noqa: ANN001
+        """Give the focus back to the window active before the panel opened."""
+        try:
+            if user32.IsWindow(self._fg_before):
+                user32.SetForegroundWindow(self._fg_before)
+            del own_hwnd
+        except Exception:  # noqa: BLE001 - best effort, Windows may refuse
+            LOGGER.debug("Keyboard could not restore the foreground window", exc_info=True)
+
+    # -- drawing ---------------------------------------------------------
+    def _draw(self, width: int) -> None:
+        canvas = self._canvas
+        canvas.delete("all")
+        _, height = panel_size(self._layout, self._scale)
+        s = self._scale
+        # Accent frame so the panel reads as an overlay even over dark windows.
+        canvas.create_rectangle(0, 0, width, height, fill=_BG, outline=_ACCENT, width=2)
+        canvas.create_text(
+            _PAD * s,
+            _TITLE_H * s / 2,
+            text="Clavier virtuel",
+            anchor="w",
+            fill=_MUTED,
+            font=("Segoe UI", max(8, round(10 * s)), "bold"),
+        )
+        self._paint_close(hover=False)
+        self._paint_keys()
+
+    def _paint_keys(self) -> None:
+        for row in range(4):
+            for col in range(_COLS):
+                self._paint_key(row, col, hover=False)
+        for col in range(len(_UTILITY_ROW)):
+            self._paint_utility(col, hover=False)
+        for name in special_rects(panel_size(self._layout, self._scale)[0], self._scale):
+            self._paint_special(name, hover=False)
+
+    def _paint_close(self, *, hover: bool) -> None:
+        """The quit button: a full key-sized block in the title row."""
+        canvas = self._canvas
+        tag = "close"
+        canvas.delete(tag)
+        width, _ = panel_size(self._layout, self._scale)
+        x0, y0, x1, y1 = close_rect(width, self._scale)
+        canvas.create_rectangle(
+            x0, y0, x1, y1,
+            fill=_BLOCK_HOVER if hover else _BLOCK,
+            outline=_ACCENT if hover else _BORDER,
+            tags=(tag,),
+        )
+        canvas.create_text(
+            (x0 + x1) / 2,
+            (y0 + y1) / 2,
+            text="✕",
+            fill=_TEXT if hover else _MUTED,
+            font=("Segoe UI", max(11, round(14 * self._scale)), "bold"),
+            tags=(tag,),
+        )
+
+    def _paint_utility(self, col: int, *, hover: bool) -> None:
+        """A utility hotkey key (Copier, Coller, Ligne...), label centered."""
+        canvas = self._canvas
+        tag = f"utility{col}"
+        canvas.delete(tag)
+        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX, col, self._scale)
+        canvas.create_rectangle(
+            x0, y0, x1, y1,
+            fill=_BLOCK_HOVER if hover else _BLOCK,
+            outline=_ACCENT if hover else _BORDER,
+            tags=(tag,),
+        )
+        canvas.create_text(
+            (x0 + x1) / 2,
+            (y0 + y1) / 2,
+            text=_UTILITY_ROW[col][0],
+            fill=_TEXT,
+            font=("Segoe UI", max(8, round(10 * self._scale))),
+            tags=(tag,),
+        )
+
+    def _paint_key(self, row: int, col: int, *, hover: bool) -> None:
+        canvas = self._canvas
+        tag = f"key{row}-{col}"
+        canvas.delete(tag)
+        pair = keyboard_rows(self._layout)[row][col]
+        x0, y0, x1, y1 = key_rect(row, col, self._scale)
+        canvas.create_rectangle(
+            x0, y0, x1, y1,
+            fill=_BLOCK_HOVER if hover else _BLOCK,
+            outline=_ACCENT if hover else _BORDER,
+            tags=(tag,),
+        )
+        canvas.create_text(
+            (x0 + x1) / 2,
+            (y0 + y1) / 2,
+            text=pair[1] if self._shift else pair[0],
+            fill=_TEXT,
+            font=("Segoe UI", max(9, round(13 * self._scale)), "bold"),
+            tags=(tag,),
+        )
+
+    def _paint_special(self, name: str, *, hover: bool) -> None:
+        canvas = self._canvas
+        tag = f"special-{name}"
+        canvas.delete(tag)
+        x0, y0, x1, y1 = special_rects(panel_size(self._layout, self._scale)[0], self._scale)[name]
+        armed = name == "shift" and self._shift
+        canvas.create_rectangle(
+            x0, y0, x1, y1,
+            fill=_BLOCK_HOVER if (hover or armed) else _BLOCK,
+            outline=_ACCENT if (hover or armed) else _BORDER,
+            tags=(tag,),
+        )
+        labels = {"shift": "⇧", "backspace": "⌫", "enter": "↵"}
+        label = labels.get(name, "")
+        if label:
+            canvas.create_text(
+                (x0 + x1) / 2,
+                (y0 + y1) / 2,
+                text=label,
+                fill=_ACCENT if armed else _TEXT,
+                font=("Segoe UI", max(9, round(12 * self._scale)), "bold"),
+                tags=(tag,),
+            )
+
+    # -- events ----------------------------------------------------------
+    def _bind(self) -> None:
+        canvas = self._canvas
+        canvas.bind("<Button-1>", self._on_click)
+        canvas.bind("<Motion>", self._on_motion)
+        canvas.bind("<Leave>", lambda event: self._set_hover(None))
+
+    def _on_click(self, event) -> None:  # noqa: ANN001 - Tk event
+        target = hit_target(event.x, event.y, self._layout, self._scale)
+        if target is None:
+            return
+        if target[0] == "close":
+            self._finish_close()
+        elif target[0] == "key":
+            _, row, col = target
+            pair = keyboard_rows(self._layout)[row][col]
+            char = pair[1] if self._shift else pair[0]
+            self._consume_shift()
+            self._emit(char)
+        elif target[0] == "utility":
+            self._consume_shift()
+            self._emit(_UTILITY_ROW[target[1]][1])
+        else:
+            name = target[1]
+            if name == "shift":
+                self._shift = not self._shift
+                self._paint_keys()
+            elif name in _SPECIAL_CHARS:
+                self._emit(_SPECIAL_CHARS[name])
+
+    def _on_motion(self, event) -> None:  # noqa: ANN001 - Tk event
+        target = hit_target(event.x, event.y, self._layout, self._scale)
+        self._set_hover(target)
+        self._canvas.config(cursor="hand2" if target is not None else "")
+
+    def _set_hover(self, target: tuple[str, ...] | None) -> None:
+        if target == self._hover:
+            return
+        old, self._hover = self._hover, target
+        if old is not None:
+            self._repaint_target(old, hover=False)
+        if target is not None:
+            self._repaint_target(target, hover=True)
+
+    def _repaint_target(self, target: tuple[str, ...], *, hover: bool) -> None:
+        if target[0] == "key":
+            self._paint_key(target[1], target[2], hover=hover)
+        elif target[0] == "utility":
+            self._paint_utility(target[1], hover=hover)
+        elif target[0] == "special":
+            self._paint_special(target[1], hover=hover)
+        elif target[0] == "close":
+            self._paint_close(hover=hover)
+
+    def _consume_shift(self) -> None:
+        """One-shot shift: the next typed character consumed it."""
+        if self._shift:
+            self._shift = False
+            self._paint_keys()
+
+    def _emit(self, char: str) -> None:
+        if self._finished or not char or self._on_char is None:
+            return
+        # pynput types into the foreground window: if the panel somehow holds
+        # the focus, hand it back first or the character lands in the panel.
+        try:
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            root = self._root
+            if root is not None and self._fg_before:
+                hwnd = int(user32.GetParent(root.winfo_id()) or root.winfo_id())
+                if hwnd and user32.GetForegroundWindow() == hwnd:
+                    self._restore_foreground(user32, hwnd)
+        except Exception:  # noqa: BLE001 - best effort only
+            LOGGER.debug("Keyboard could not restore the foreground window", exc_info=True)
+        self._run_callback("char", self._on_char, char)
+
+    # -- completion ------------------------------------------------------
+    def _finish_close(self) -> None:
+        if self._finished:
+            return
+        self._finished = True
+        self._shutdown()
+        self._run_callback("close", self._on_close)
+
+    def _shutdown(self) -> None:
+        """Destroy the window now (called from the overlay thread only)."""
+        self._closing.set()
+        root = self._root
+        self._root = None
+        self._canvas = None
+        if root is not None:
+            try:
+                root.destroy()
+            except Exception:  # noqa: BLE001 - already destroyed
+                pass
+
+    @staticmethod
+    def _run_callback(kind: str, callback: Callable[..., object], *args: object) -> None:
+        if callback is None:
+            return
+        try:
+            callback(*args)
+        except Exception:  # noqa: BLE001 - callbacks must never break the panel
+            LOGGER.exception("Keyboard panel %s callback failed", kind)
+
+
+__all__ = [
+    "HOTKEY_PREFIX",
+    "KEYBOARD_LAYOUTS",
+    "KEYBOARD_POSITIONS",
+    "KeyboardPanel",
+    "clamp_scale",
+    "close_rect",
+    "hit_target",
+    "key_rect",
+    "keyboard_rows",
+    "panel_origin",
+    "panel_size",
+    "special_rects",
+    "utility_keys",
+]

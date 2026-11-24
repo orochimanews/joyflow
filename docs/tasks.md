@@ -88,6 +88,21 @@
       par `__main__` tourne sur un thread détaché (jamais depuis le worker de
       l'exécuteur). Endpoints `POST /api/app/refresh|restart|quit` et macros
       du profil fourni (`joy_off`, `refresh`, `restart`, `quitter`).
+- [x] Clavier virtuel `keyboard()` : panneau Tk toujours au premier plan
+      (`ui/keyboard_overlay.py`) à cliquer avec le curseur, sans vol de focus
+      (`WS_EX_NOACTIVATE` réappliqué à chaque tick : Tk recrée la fenêtre
+      wrapper au premier mapping et perdait le style ; le sélecteur de macros
+      rend aussi le focus à la fenêtre d'avant après un choix). Reste
+      ouvert jusqu'à fermeture explicite (✕ agrandie ou rappui — bascule
+      toggle), touches ⇧ majuscule one-shot, espace/retour/entrée. Rangée de
+      raccourcis : Copier/Couper/Coller (Ctrl+C/X/V), Ligne (Début puis
+      Maj+Fin), Annuler (Ctrl+Z), Tab, Début, Fin, Échap, Alt+Tab
+      (`hotkey:` préfixe exécuté par `DesktopInput.hotkey`). Options réellement
+      appliquées : `layout` (azerty/qwerty), `scale` (0.5–2.0, défaut 1 =
+      grand), `position` (center/bottom/top/left/right) ; changement d'options
+      pendant l'affichage = panneau reconstruit. Lié à `r3` et au sélecteur
+      (macro `clavier`) dans le profil fourni ; indisponible en `--headless`
+      (avertissement, ne bloque jamais).
 
 ## Prochaines étapes suggérées
 

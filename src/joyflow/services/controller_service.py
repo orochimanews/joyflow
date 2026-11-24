@@ -24,9 +24,11 @@ from joyflow.services.app_exit import AppExitManager
 from joyflow.services.database import Database
 from joyflow.services.executor import RoutineExecutor
 from joyflow.services.hotkeys import GlobalHotkeyManager
+from joyflow.services.keyboard import KeyboardOptions, KeyboardOverlay
 from joyflow.services.overlay import MacroPicker
 from joyflow.services.profile_store import ProfileError, ProfileStore
 from joyflow.services.settings_store import SettingsStore
+from joyflow.ui.keyboard_overlay import HOTKEY_PREFIX
 
 LOGGER = logging.getLogger("joyflow.controller")
 
@@ -74,6 +76,9 @@ class ControllerService:
         self._desktop = desktop
 
         self._picker = MacroPicker()
+        self._keyboard = KeyboardOverlay(
+            on_closed=lambda: self._record("info", "keyboard", "Clavier virtuel masqué")
+        )
 
         self._executor = RoutineExecutor(
             desktop=desktop,
@@ -121,6 +126,7 @@ class ControllerService:
             self._thread = None
         self._hotkeys.stop()
         self._picker.close()
+        self._keyboard.close()
         self._executor.stop()
         if self._gamepad is not None and hasattr(self._gamepad, "close"):
             self._gamepad.close()
@@ -428,6 +434,68 @@ class ControllerService:
     @property
     def macro_picker(self) -> MacroPicker:
         return self._picker
+
+    @property
+    def keyboard_overlay(self) -> KeyboardOverlay:
+        return self._keyboard
+
+    # -- virtual keyboard ------------------------------------------------
+    def show_keyboard(
+        self,
+        value: str = "toggle",
+        layout: str = "azerty",
+        scale: float = 1.0,
+        position: str = "center",
+    ) -> bool:
+        """Show, hide or toggle the on-screen keyboard (``keyboard()`` command).
+
+        ``off`` always succeeds, even when nothing was open; ``on``/``toggle``
+        return False only when the panel cannot be shown (headless mode). The
+        keyboard stays open until the user closes it: ✕ corner, or another
+        ``keyboard()`` call — pressing keys never dismisses it.
+        """
+        if value == "off" or (value == "toggle" and self._keyboard.is_open):
+            return self._hide_keyboard()
+        return self._open_keyboard(KeyboardOptions(layout=layout, scale=float(scale), position=position))
+
+    def _open_keyboard(self, options: KeyboardOptions) -> bool:
+        opened = self._keyboard.open(options, on_char=self._type_text)
+        if opened:
+            self._record(
+                "info",
+                "keyboard",
+                f"Clavier virtuel affiché ({options.layout}, taille ×{options.scale:g}, {options.position})",
+            )
+        else:
+            self._record(
+                "warning",
+                "keyboard",
+                "Clavier virtuel indisponible (mode sans fenêtre)",
+            )
+        return opened
+
+    def _hide_keyboard(self) -> bool:
+        if self._keyboard.hide():
+            self._record("info", "keyboard", "Clavier virtuel masqué")
+        return True
+
+    def _type_text(self, text: str) -> None:
+        """Run one keyboard-panel action (runs on the Tk thread).
+
+        ``hotkey:``-prefixed actions are comma-separated pynput combos run in
+        order ("hotkey:home,shift+end" selects the whole line); anything else
+        is typed as literal text into the focused window.
+        """
+        try:
+            if text.startswith(HOTKEY_PREFIX):
+                for combo in text[len(HOTKEY_PREFIX):].split(","):
+                    combo = combo.strip()
+                    if combo:
+                        self._desktop.hotkey(combo)
+            else:
+                self._desktop.type_text(text)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to type from the virtual keyboard")
 
     # -- macros --------------------------------------------------------
     def show_macro_picker(self) -> bool:

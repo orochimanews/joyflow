@@ -47,6 +47,11 @@ name = "console_ici"
 label = "Console ici"
 commands = ['open_console()']
 
+[[macro]]
+name = "clavier"
+label = "Clavier virtuel"
+commands = ['keyboard(value="toggle")']
+
 # Contrôle de l'application elle-même.
 # `quit` ferme Joyflow : à n'utiliser que si tu es sûr de pouvoir le relancer
 # (avec la souris ou le bouton "start" de `restart`).

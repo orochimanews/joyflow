@@ -109,6 +109,13 @@ mode = "grid"
 button = "l3"
 commands = ['mode(name="normal")']
 
+[[action]]
+name = "toggle_keyboard"
+label = "Clavier virtuel"
+mode = "*"
+button = "r3"
+commands = ['keyboard(value="toggle")']
+
 # --- Actions globales (tous les modes) -----------------------------------
 
 [[action]]
