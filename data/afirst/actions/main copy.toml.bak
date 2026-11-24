@@ -1,0 +1,129 @@
+# Actions du profil afirst.
+#
+# button   : bouton ou axe de la manette (voir joypad.md)
+# trigger  : press (défaut), release, hold, analog
+# commands : une ou plusieurs commandes (voir commands.md)
+# mode     : normal, grid, "*" ou "all" pour tous les modes
+#
+# Les commandes analogiques (move, scroll) doivent être liées à un stick
+# (left_stick / right_stick) ou à une gâchette (lt / rt).
+
+# --- Mode bureau ---------------------------------------------------------
+
+[[action]]
+name = "cursor_move"
+label = "Déplacer le curseur"
+mode = "normal"
+button = "left_stick"
+trigger = "analog"
+commands = ['move(speed=1150, curve=1.7, deadzone=0.16, accel=0.08)']
+
+[[action]]
+name = "normal_scroll"
+label = "Défiler avec le stick droit"
+mode = "normal"
+button = "right_stick"
+trigger = "analog"
+commands = ['scroll(amount=8, curve=1.8, deadzone=0.2)']
+
+[[action]]
+name = "click_left"
+mode = "normal"
+button = "a"
+commands = ['click(button="left")']
+
+[[action]]
+name = "click_right"
+mode = "normal"
+button = "b"
+commands = ['click(button="right")']
+
+[[action]]
+name = "click_middle"
+mode = "normal"
+button = "x"
+commands = ['click(button="middle")']
+
+[[action]]
+name = "drag_toggle"
+label = "Glisser-déposer"
+mode = "normal"
+button = "y"
+commands = ["drag()"]
+
+[[action]]
+name = "scroll_up_button"
+mode = "normal"
+button = "lb"
+commands = ["scroll_steps(amount=3)"]
+
+[[action]]
+name = "scroll_down_button"
+mode = "normal"
+button = "rb"
+commands = ["scroll_steps(amount=-3)"]
+
+[[action]]
+name = "arrow_up"
+mode = "normal"
+button = "dpad_up"
+commands = ['key(keys="up")']
+
+[[action]]
+name = "arrow_down"
+mode = "normal"
+button = "dpad_down"
+commands = ['key(keys="down")']
+
+[[action]]
+name = "arrow_left"
+mode = "normal"
+button = "dpad_left"
+commands = ['key(keys="left")']
+
+[[action]]
+name = "arrow_right"
+mode = "normal"
+button = "dpad_right"
+commands = ['key(keys="right")']
+
+# --- Mode grille (oneshot) ------------------------------------------------
+# L'écran est découpé en 9 cases invisibles. À l'activation le curseur va au
+# centre de l'écran ; une inclinaison du stick gauche place le curseur au
+# centre de la case visée puis referme le mode. Rappuyer sur L3 sort sans
+# choisir. Le stick utilisé se règle dans profile.toml ([mode_options.grid]).
+
+[[action]]
+name = "enter_grid_mode"
+label = "Grille 3x3"
+mode = "normal"
+button = "l3"
+commands = ['mode(name="grid")']
+
+[[action]]
+name = "grid_click_left"
+mode = "grid"
+button = "a"
+commands = ['click(button="left")']
+
+[[action]]
+name = "grid_click_right"
+mode = "grid"
+button = "b"
+commands = ['click(button="right")']
+
+[[action]]
+name = "grid_exit"
+label = "Quitter la grille"
+mode = "grid"
+button = "l3"
+commands = ['mode(name="normal")']
+
+# --- Actions globales (tous les modes) -----------------------------------
+
+[[action]]
+name = "toggle_joy"
+label = "Activer/désactiver Joy"
+mode = "*"
+button = "guide"
+commands = ['joy(value="toggle")']

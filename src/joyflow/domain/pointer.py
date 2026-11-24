@@ -32,9 +32,13 @@ def smooth_velocity(current: float, target: float, dt: float, accel: float) -> f
     """Exponential smoothing, frame-rate independent.
 
     ``accel=0`` gives instant response. Higher values add inertia which makes
-    small corrections easier. Very small residual speeds snap to zero to avoid
-    endless cursor drift.
+    small corrections easier. The stop is always immediate: when the stick is
+    released (``target == 0``) the velocity halts right away instead of
+    decaying, so there is no ice-rink glide. Very small residual speeds snap
+    to zero to avoid endless cursor drift.
     """
+    if target == 0.0:
+        return 0.0
     if accel <= 0.0:
         result = target
     else:

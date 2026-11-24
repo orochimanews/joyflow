@@ -5,6 +5,7 @@ No real controller is needed: the fake exposes the same API subset as pygame.
 
 from __future__ import annotations
 
+import os
 import sys
 import types
 
@@ -72,6 +73,24 @@ def install_fake_pygame(monkeypatch) -> types.SimpleNamespace:
     )
     monkeypatch.setitem(sys.modules, "pygame", fake)
     return fake
+
+
+def test_background_input_hints_are_set(monkeypatch):
+    """The pad must keep being read when another window is focused."""
+    names = ("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "SDL_JOYSTICK_THREAD")
+    original = {name: os.environ.pop(name, None) for name in names}
+    try:
+        install_fake_pygame(monkeypatch)
+        reader = PyGameGamepad(GamepadMapping())
+        assert reader._ensure_pygame() is True
+        assert os.environ["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] == "1"
+        assert os.environ["SDL_JOYSTICK_THREAD"] == "1"
+    finally:
+        for name, value in original.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def test_reader_connect_read_disconnect(monkeypatch):

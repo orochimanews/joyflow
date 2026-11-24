@@ -102,7 +102,7 @@ export function mount(root) {
           "button",
           { type: "button", class: "btn btn-ghost btn-sm", onclick: openActions },
           icon("edit", 15),
-          "Éditer actions.toml",
+          "Éditer main.toml",
         ),
         h(
           "button",
@@ -274,9 +274,9 @@ export function mount(root) {
   async function openActions() {
     if (!state.status) return;
     try {
-      await api.openProfileFile(state.status.profile, "actions.toml");
+      await api.openProfileFile(state.status.profile, "actions/main.toml");
     } catch (error) {
-      showToast(error.message || "Impossible d'ouvrir actions.toml.", "error");
+      showToast(error.message || "Impossible d'ouvrir main.toml.", "error");
     }
   }
 

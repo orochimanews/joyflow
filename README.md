@@ -7,7 +7,8 @@ Interface locale dans une fenêtre de bureau (Pywebview) et API locale FastAPI.
 ## Fonctionnalités
 
 - Bouton **Joy ON/OFF** global (UI, manette ou raccourci `Ctrl+Alt+J`).
-- Curseur analogique avec vitesse, courbe, zone morte, lissage et inversion.
+- Curseur analogique avec vitesse, courbe, zone morte, lissage, inversion et
+  ratio largeur / hauteur (écran plus large que haut).
 - Clics gauche/milieu/droit, double-clic, glisser-déposer.
 - Molette analogique ou par crans, clavier/raccourcis, volume et médias.
 - Modes (bureau, défilement, média) et actions globales.
@@ -91,33 +92,45 @@ data/
   logs/joyflow.log     # logs rotatifs
   afirst/
     profile.toml       # modes du profil
-    actions.toml       # liaisons manette -> commandes
+    actions/
+      main.toml        # liaisons manette -> commandes
+      autres.toml      # optionnel : autres fichiers d'actions
     gamepad.toml       # mapping des index bruts
 ```
 
 Le nom du dossier est le nom du profil. Les fichiers de profil ne sont jamais
 réécrits par l'application : tu gardes tes commentaires et ton organisation.
 
+Les actions sont définies dans les fichiers `*.toml` du sous-dossier
+`actions/` (un ou plusieurs `[[action]]` par fichier, noms libres,
+`main.toml` lu comme les autres, tous chargés par ordre de nom). Un nom
+d'action dupliqué entre deux fichiers est ignoré avec une erreur.
+
 Les préférences de l'application sont dans `data/settings.toml` (thème, police,
-profil actif, Joy au démarrage, raccourci global). Ce fichier est réécrit quand
-tu cliques **Enregistrer** dans les paramètres.
+profil actif, Joy au démarrage, raccourci global, vitesse et ratio X/Y du
+curseur, carré de mode). Ce fichier est réécrit quand tu cliques
+**Enregistrer** dans les paramètres.
 
 Exemple d'action :
 
 ```toml
 [[action]]
 name = "click_left"
-mode = "desktop"
+mode = "normal"
 button = "a"
 commands = ['click(button="left")']
 
 [[action]]
 name = "cursor_move"
-mode = "desktop"
+mode = "normal"
 button = "left_stick"
 trigger = "analog"
 commands = ['move(speed=1150, curve=1.7)']
 ```
+
+`button` est facultatif : `button = ""` (ou la clé absente) conserve l'action
+sans liaison manette. Elle apparaît dans la page **Actions** (« Non liée »)
+mais ne se déclenche pas.
 
 Références : [commands.md](commands.md) et [joypad.md](joypad.md).
 
@@ -125,9 +138,8 @@ Références : [commands.md](commands.md) et [joypad.md](joypad.md).
 
 | Mode | Manette |
 |---|---|
-| `desktop` | Stick gauche = curseur, stick droit = molette, A/B/X = clics, Y = drag, LB/RB = molette, croix = flèches, Back = mode défilement, Start = mode média |
-| `scroll` | Stick gauche = molette, stick droit = curseur précis, A/B = clics, Start/Back = retour |
-| `media` | A = lecture/pause, B = suivant, X = précédent, Y = mute, croix haut/bas = volume, Start/Back = retour |
+| `normal` | Stick gauche = curseur, stick droit = molette (personnalisable), A/B/X = clics, Y = drag, LB/RB = molette par crans, croix = flèches |
+| `grid` | Grille 3x3 (L3) : le stick (gauche ou droit, au choix dans `profile.toml`) place le curseur au centre d'une case puis le mode se referme, sans clic |
 | global | Guide = Joy ON/OFF |
 
 ## Tests et qualité

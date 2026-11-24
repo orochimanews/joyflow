@@ -6,6 +6,9 @@ export default defineConfig(({ mode }) => {
   return {
     envDir: "..",
     server: {
+      // Bind IPv4 explicitly: on Windows "localhost" often resolves to ::1,
+      // which the backend probe (http://127.0.0.1:5173) cannot reach.
+      host: "127.0.0.1",
       port: 5173,
       strictPort: true,
       proxy: {
@@ -19,6 +22,11 @@ export default defineConfig(({ mode }) => {
       outDir: "dist",
       emptyOutDir: true,
       sourcemap: false,
+      rollupOptions: {
+        input: {
+          main: "index.html",
+        },
+      },
     },
   };
 });

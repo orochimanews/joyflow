@@ -11,17 +11,76 @@
 - [x] Profils TOML, copie, activation, suppression protégée, erreurs non
       bloquantes.
 - [x] Settings TOML, patch partiel, thème, police, Joy au démarrage, hotkey.
+- [x] Vitesse du curseur réglable dans les paramètres (`cursor.speed`,
+      multiplicateur 0.25–4.0 appliqué aux actions `move()`) et arrêt
+      instantané au relâchement du stick (plus d'effet patinoire).
+- [x] Ratio largeur / hauteur du curseur (`cursor.x_ratio`, 0.25–4.0,
+      défaut 1.0) : à 1.5 le stick déplace 1,5× plus vite en largeur qu'en
+      hauteur, car l'écran est plus large que haut. Appliqué uniquement à
+      `target_x` de `move()` (molette, grille et absolu inchangés).
 - [x] SQLite : journal d'événements, stats d'actions.
 - [x] UI : 7 pages, navigation sticky, menu mobile, thèmes, toasts, modales,
       raccourcis Chrome, responsive, stepper de police.
 - [x] Page Manette temps réel (index bruts, axes, hat, mapping).
 - [x] Icône, dev.bat, deploy.bat, spec PyInstaller, raccourci.
+- [x] `dev.bat` mono-terminal : Vite dans le même terminal, fermeture complète
+      (fenêtre → Joyflow → Vite → terminal), sans fenêtre DevTools par défaut
+      (`--devtools` pour l'activer).
+- [x] Modes oneshot (`[mode_options.<mode>] behavior = "oneshot"`) et mode
+      grille 3x3 (`grid = true`, `stick = "left" | "right"`) : curseur centré
+      à l'entrée, case choisie au stick puis sortie automatique, **sans clic**
+      (curseur seul ; les actions `grid_click_*` du profil fourni sont retirées).
+- [x] Carré de mode overlay (20 px, dégradé vert Xbox, sans vol de focus) : taille,
+      marges x/y, opacité, couleurs et lettre personnalisée par mode
+      (`[overlay]` dans settings.toml, réglages appliqués sans redémarrage),
+      visible aussi en `--headless` (`--no-overlay` pour le masquer).
 - [x] Documentation utilisateur + agent + docs/.
 - [x] 80 tests pytest, build Vite, smoke API.
 - [x] Validation navigateur des 7 pages (aucune erreur console, pas d'overflow).
 - [x] Fenêtre Pywebview réelle (icône .ico corrigée).
 - [x] Build exe PyInstaller et raccourci racine.
 - [x] Exe packagé validé : API headless, UI embarquée (`/assets` 200), fenêtre.
+- [x] Macros stockées (`macros.toml` **ou tout fichier `actions/*.toml`**,
+      blocs `[[macro]]` name/label/commands ; en cas de doublon `macros.toml`
+      gagne, erreurs préfixées par le fichier) et
+      commande `macro()` : sélecteur plein écran pywebview (curseur centré,
+      blocs cliquables, Échap/clic hors blocs pour annuler) ou exécution
+      directe `macro(name="...")`. Endpoints `/api/macros`, `/api/overlay`.
+- [x] Sélecteur de macros redessiné en canvas : panneau Tk compact
+      (`ui/macro_overlay.py`), centré, légèrement transparent (alpha 0.88),
+      à la place de la fenêtre pywebview plein écran (page `overlay.html`
+      retirée du frontend) ; annulation par ✕, Échap ou clic ailleurs.
+- [x] Correctif régression sélecteur : `MacroPicker.open` lance
+      désormais lui-même la méthode `start()` de l'overlay (la factory ne
+      faisait que construire le panneau — thread jamais démarré, fenêtre
+      invisible, session bloquée sur « déjà ouvert »). Diagnostic de
+      visibilité journalisé à chaque ouverture
+      (`Macro panel shown WxH+X+Y viewable topmost above`).
+- [x] Grille 3x3 en commande `grid(stick, threshold, timeout)` : pick one-shot
+      sans changer de mode (`Engine.arm_grid_pick`), curseur centré à
+      l'armement, annulation par rappui/timeout/désactivation. Corrige la
+      sortie instantanée du mode grille (double liaison `lb` : entrée + sortie
+      dans le même mode après un renommage).
+- [x] Retrait des modes `scroll` et `media` du profil fourni : le défilement
+      reste lié au stick droit (`scroll`) et à LB/RB (`scroll_steps`),
+      personnalisable dans `actions/main.toml` ; les commandes `media`/`volume`
+      restent disponibles pour toute liaison personnalisée.
+- [x] `button` facultatif dans `[[action]]` : vide ou absent, l'action est
+      conservée (« Non liée » dans l'UI) sans être déclenchée par la manette ;
+      `validate_action_trigger` ne valide que le trigger lui-même dans ce cas.
+- [x] Fichier d'actions principal : chaque profil lit tous les `actions/*.toml`
+      par ordre de nom, `main.toml` est un fichier comme les autres (l'ancien
+      `actions.toml` à la racine du profil n'est plus lu) ; profil fourni, UI
+      (« Éditer main.toml ») et docs alignés.
+- [x] Fermeture rapide de l'application : `_shutdown` arrête serveur, overlay et
+      contrôleur en parallèle (le plus lent des joins remplace leur somme,
+      ~10 s au pire en série), joins individuels réduits (2–3 s → 1–2 s) et
+      `os._exit` après le nettoyage (l'interpréteur traînait plusieurs secondes
+      à démonter pynput/pygame/webview). Arrêt mesuré : ~0,3 s.
+- [x] Dictée vocale push-to-talk (faster-whisper) : prototype complet testé
+      puis **retiré** — la transcription post-énoncé (~1–2 s de latence sur
+      CPU) est moins réactive que la dictée intégrée de Windows, qui écrit en
+      continu. Voir « Idées hors périmètre » pour la variante streaming.
 
 ## Prochaines étapes suggérées
 
@@ -35,7 +94,8 @@
 6. **Profils par application** (fenêtre active) et modes automatiques.
 7. **Précision / accélération avancées** : bouton « slow », double tap, deadzone
    par axe, courbe par direction.
-8. **Macros enregistrées** depuis l'UI (suite de commandes + timing).
+8. **Macros enregistrées depuis l'UI** (suite de commandes + timing), en
+   complément de `macros.toml` et du sélecteur `macro()`.
 9. **I18n FR/EN** de l'interface.
 10. **Migrations SQLite** et purge du journal.
 11. **Tests UI** (Playwright) et test matériel semi-automatisé.
@@ -44,7 +104,8 @@
 ## Idées hors périmètre v1
 
 - Contrôle d'une seconde machine (client/serveur réseau).
-- Reconnaissance vocale locale.
+- Reconnaissance vocale locale (testée en push-to-talk faster-whisper, retirée
+  : latence perçue trop forte ; il faudrait du streaming temps réel type Vosk).
 - Overlay in-game DirectX.
 - Support Linux/macOS (le code des inputs est abstrait, mais les implémentations
   sont Windows).

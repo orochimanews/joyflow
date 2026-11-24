@@ -30,11 +30,19 @@ MAX_QUEUE_SIZE = 256
 class ControlApi(Protocol):
     def set_mode(self, name: str) -> bool: ...
 
+    def arm_mode_picker(self, mapping: dict[str, str], timeout_ms: int) -> None: ...
+
+    def arm_grid_pick(self, stick: str, threshold: float, timeout_ms: int) -> None: ...
+
     def set_joy(self, enabled: bool) -> bool: ...
 
     def toggle_joy(self) -> bool: ...
 
     def activate_profile(self, name: str) -> bool: ...
+
+    def show_macro_picker(self) -> bool: ...
+
+    def run_macro(self, name: str) -> bool: ...
 
 
 @dataclass
@@ -67,6 +75,8 @@ class RoutineExecutor:
         self._analog: dict[str, _AnalogState] = {}
         self._pressed_buttons: set[str] = set()
         self._drag_active = False
+        self._cursor_speed = 1.0
+        self._cursor_x_ratio = 1.0
 
     # -- lifecycle ----------------------------------------------------
     def start(self) -> None:
@@ -81,13 +91,25 @@ class RoutineExecutor:
         except queue.Full:
             pass
         if self._started:
-            self._worker.join(timeout=2.0)
+            self._worker.join(timeout=1.0)
         self.release_all()
 
     @property
     def drag_active(self) -> bool:
         with self._lock:
             return self._drag_active
+
+    def set_cursor_speed(self, multiplier: float) -> None:
+        """Apply the settings multiplier on top of every ``move()`` speed."""
+        clamped = max(0.25, min(4.0, float(multiplier)))
+        with self._lock:
+            self._cursor_speed = clamped
+
+    def set_cursor_x_ratio(self, ratio: float) -> None:
+        """Scale horizontal travel relative to vertical for ``move()`` actions."""
+        clamped = max(0.25, min(4.0, float(ratio)))
+        with self._lock:
+            self._cursor_x_ratio = clamped
 
     # -- engine callbacks ---------------------------------------------
     def submit(self, action: ActionDef) -> None:
@@ -121,6 +143,32 @@ class RoutineExecutor:
     def reset_analog(self) -> None:
         with self._lock:
             self._analog.clear()
+
+    # -- engine mode hooks --------------------------------------------
+    def on_mode_entered(self, mode: str, grid: bool) -> None:
+        """Engine hook: a mode was just entered (grid modes center the cursor)."""
+        if not grid:
+            return
+        try:
+            width, height = self._desktop.screen_size()
+            if width > 0 and height > 0:
+                self._desktop.move_absolute(width // 2, height // 2)
+                self._emit("info", "actions", f"Grille « {mode} » : curseur au centre")
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to center the cursor for grid mode")
+
+    def on_grid_pick(self, col: int, row: int) -> None:
+        """Engine hook: the stick selected cell (col, row) of the 3x3 grid."""
+        try:
+            width, height = self._desktop.screen_size()
+            if width <= 0 or height <= 0:
+                return
+            x = width * (2 * int(col) + 1) // 6
+            y = height * (2 * int(row) + 1) // 6
+            self._desktop.move_absolute(x, y)
+            self._emit("info", "actions", f"Grille : cellule colonne {col + 1}, ligne {row + 1}")
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to move the cursor to the grid cell")
 
     def release_all(self) -> None:
         """Safety net: release drag and any held mouse button."""
@@ -194,6 +242,18 @@ class RoutineExecutor:
             mode = str(call.get("name", ""))
             if not self._controls.set_mode(mode):
                 raise ValueError(f"mode inconnu '{mode}'")
+        elif name == "mode_pick":
+            mapping = {
+                direction: str(call.get(direction, ""))
+                for direction in ("up", "down", "left", "right")
+            }
+            self._controls.arm_mode_picker(mapping, int(call.get("timeout", 2000)))
+        elif name == "grid":
+            self._controls.arm_grid_pick(
+                str(call.get("stick", "left")),
+                float(call.get("threshold", 0.5)),
+                int(call.get("timeout", 2000)),
+            )
         elif name == "joy":
             value = str(call.get("value", "toggle"))
             if value == "on":
@@ -218,10 +278,21 @@ class RoutineExecutor:
             self._desktop.scroll(int(call.get("amount", 3)))
         elif name == "log":
             self._emit("info", "profile", str(call.get("message", "")))
+        elif name == "macro":
+            self._run_macro(call)
         elif name in {"move", "scroll"}:
             raise ValueError("commande analogique utilisée dans une action bouton")
         else:  # pragma: no cover - parser prevents this
             raise ValueError(f"commande inconnue '{name}'")
+
+    def _run_macro(self, call: CommandCall) -> None:
+        macro_name = call.get("name")
+        if macro_name:
+            macro = str(macro_name)
+            if not self._controls.run_macro(macro):
+                raise ValueError(f"macro inconnue '{macro}'")
+            return
+        self._controls.show_macro_picker()
 
     def _toggle_drag(self) -> None:
         with self._lock:
@@ -248,9 +319,9 @@ class RoutineExecutor:
         curve = float(call.get("curve", 1.7))
         x = apply_curve(x, curve)
         y = apply_curve(y, curve)
-        speed = float(call.get("speed", 1150))
+        speed = float(call.get("speed", 1150)) * self._cursor_speed
         vertical_scale = float(call.get("vertical_scale", 1.0))
-        target_x = x * speed * (-1.0 if call.get("invert_x", False) else 1.0)
+        target_x = x * speed * self._cursor_x_ratio * (-1.0 if call.get("invert_x", False) else 1.0)
         target_y = y * speed * vertical_scale * (-1.0 if call.get("invert_y", False) else 1.0)
         accel = float(call.get("accel", 0.08))
 

@@ -1,0 +1,407 @@
+"""Compact centered macro picker panel drawn on a Tk Canvas.
+
+Replaces the former fullscreen pywebview picker: a small borderless,
+always-on-top Tk window shows the macros of the active profile as clickable
+blocks drawn on a canvas. The panel is slightly transparent and centered on
+the screen so it never covers the work area, and it only appears when the
+``macro()`` command opens it (Tk is far cheaper than a WebView2 window).
+
+Clicking a block reports the macro name through ``on_pick``; the ✕ corner,
+Escape or a click outside the panel (focus loss) reports ``on_cancel``.
+
+Only the primary screen is supported. Same thread discipline as the mode
+square (``ui/overlay.py``): the window lives on its own daemon thread, and
+the Tcl interpreter is freed on that very thread.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import threading
+from collections.abc import Callable
+
+from joyflow.domain.profile import MacroDef
+
+LOGGER = logging.getLogger("joyflow.ui.macro_overlay")
+
+_OPACITY = 0.88  # "un petit peu transparent": readable, barely hides the screen
+
+# Layout (canvas coordinates). One block = label on top, name underneath.
+_BLOCK_W = 150
+_BLOCK_H = 48
+_GAP = 10
+_TITLE_H = 34
+_PAD = 14
+_MAX_COLS = 5
+_CLOSE_SIZE = 22
+
+_POLL_MS = 40
+
+# Palette matching the web UI (palette of the Joyflow pages).
+_BG = "#0b0e14"
+_BORDER = "#2c3446"
+_BLOCK = "#161b26"
+_BLOCK_HOVER = "#1c2434"
+_ACCENT = "#54d6b6"
+_TEXT = "#e7ecf3"
+_MUTED = "#8b94a7"
+
+
+def grid_shape(count: int) -> tuple[int, int]:
+    """Return ``(cols, rows)`` for ``count`` blocks: near-square mosaic."""
+    cols = min(_MAX_COLS, max(1, math.ceil(math.sqrt(max(1, count)))))
+    return cols, max(1, math.ceil(count / cols))
+
+
+def panel_size(count: int) -> tuple[int, int]:
+    """Window size ``(width, height)`` for ``count`` blocks."""
+    cols, rows = grid_shape(count)
+    width = 2 * _PAD + cols * _BLOCK_W + (cols - 1) * _GAP
+    height = _TITLE_H + rows * _BLOCK_H + (rows - 1) * _GAP + _PAD
+    return width, height
+
+
+def panel_origin(width: int, height: int, screen_w: int, screen_h: int) -> tuple[int, int]:
+    """Top-left corner so the panel sits centered on the screen."""
+    x = max(0, (screen_w - width) // 2)
+    y = max(0, (screen_h - height) // 2)
+    return x, y
+
+
+def block_rect(index: int, count: int) -> tuple[int, int, int, int]:
+    """Canvas rectangle ``(x0, y0, x1, y1)`` of block ``index``."""
+    cols, _ = grid_shape(count)
+    col, row = index % cols, index // cols
+    x0 = _PAD + col * (_BLOCK_W + _GAP)
+    y0 = _TITLE_H + row * (_BLOCK_H + _GAP)
+    return x0, y0, x0 + _BLOCK_W, y0 + _BLOCK_H
+
+
+def close_rect(width: int) -> tuple[int, int, int, int]:
+    """Canvas rectangle of the ✕ cancel zone, inside the title row."""
+    x1 = width - _PAD
+    cy = _TITLE_H // 2
+    return x1 - _CLOSE_SIZE, cy - _CLOSE_SIZE // 2, x1, cy + _CLOSE_SIZE // 2
+
+
+def hit_block(px: int, py: int, count: int) -> int | None:
+    """Index of the block containing ``(px, py)``, or ``None``."""
+    for index in range(count):
+        x0, y0, x1, y1 = block_rect(index, count)
+        if x0 <= px <= x1 and y0 <= py <= y1:
+            return index
+    return None
+
+
+def _in_rect(px: int, py: int, rect: tuple[int, int, int, int]) -> bool:
+    x0, y0, x1, y1 = rect
+    return x0 <= px <= x1 and y0 <= py <= y1
+
+
+class MacroOverlayPanel:
+    """Semi-transparent macro picker drawn on a Tk canvas.
+
+    ``on_pick`` receives the macro *name*, ``on_cancel`` is called with no
+    argument; both may be invoked from the overlay thread. ``close`` is safe
+    from any thread and waits (briefly) for the window to disappear, unless it
+    is called from the overlay thread itself — in that case the pump dismisses
+    the window and the caller must not block on its own thread.
+    """
+
+    def __init__(
+        self,
+        macros: tuple[MacroDef, ...],
+        profile: str,
+        *,
+        on_pick: Callable[[str], None],
+        on_cancel: Callable[[], None],
+        opacity: float = _OPACITY,
+    ) -> None:
+        self._macros = tuple(macros)
+        self._profile = profile
+        self._on_pick = on_pick
+        self._on_cancel = on_cancel
+        self._opacity = opacity
+        self._closing = threading.Event()
+        self._thread: threading.Thread | None = None
+        # Touched by the overlay thread only, once the Tk window exists.
+        self._root = None
+        self._canvas = None
+        self._hover = -1
+        self._finished = False
+        self._focus_armed = False
+
+    # -- lifecycle ------------------------------------------------------
+    def start(self) -> None:
+        """Show the panel on a daemon thread; failures report ``on_cancel``."""
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="joyflow-macro-overlay", daemon=True
+        )
+        self._thread.start()
+
+    def close(self) -> None:
+        """Dismiss the panel; safe from any thread."""
+        self._closing.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
+
+    # -- window thread ---------------------------------------------------
+    def _run(self) -> None:
+        root = None
+        cancelled = False
+        try:
+            import tkinter as tk
+
+            # No module-level default root: it would keep a cross-thread
+            # reference to this window alive at process exit.
+            tk.NoDefaultRoot()
+            self._enable_thread_dpi_awareness()
+            root = tk.Tk()
+            self._root = root
+            root.overrideredirect(True)
+            root.attributes("-topmost", True)
+            root.withdraw()
+            self._canvas = tk.Canvas(root, highlightthickness=0, bd=0, bg=_BG)
+            self._canvas.pack(fill="both", expand=True)
+            self._bind()
+            self._show()
+            self._pump()
+            root.mainloop()
+        except Exception:  # noqa: BLE001 - a missing display must not hang the session
+            LOGGER.exception("Unable to open the macro picker panel")
+            cancelled = not self._finished
+        finally:
+            # Free the Tcl interpreter on this very thread (see ui/overlay.py):
+            # letting another thread garbage-collect it crashes the process
+            # with "Tcl_AsyncDelete: async handler deleted by the wrong thread".
+            self._canvas = None
+            self._root = None
+            if root is not None:
+                try:
+                    root.destroy()
+                except Exception:  # noqa: BLE001 - already destroyed by the pump
+                    pass
+                del root
+        if cancelled:
+            self._run_callback("cancel", self._on_cancel)
+
+    def _enable_thread_dpi_awareness(self) -> None:
+        """Sharp rendering on scaled displays, without touching other threads."""
+        try:
+            import ctypes
+
+            ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))
+        except Exception:  # noqa: BLE001 - older Windows keeps the default scaling
+            LOGGER.debug("Thread DPI awareness unavailable for the macro panel", exc_info=True)
+
+    def _pump(self) -> None:
+        if self._closing.is_set():
+            self._shutdown()
+            return
+        try:
+            self._root.after(_POLL_MS, self._pump)
+        except Exception:  # noqa: BLE001 - the window is already gone
+            pass
+
+    def _show(self) -> None:
+        count = len(self._macros)
+        width, height = panel_size(count)
+        screen_w = self._root.winfo_screenwidth()
+        screen_h = self._root.winfo_screenheight()
+        x, y = panel_origin(width, height, screen_w, screen_h)
+        self._root.geometry(f"{width}x{height}+{x}+{y}")
+        self._root.attributes("-alpha", self._opacity)
+        self._canvas.config(width=width, height=height)
+        self._draw(width)
+        self._root.after(250, lambda: setattr(self, "_focus_armed", True))
+        self._root.deiconify()
+        # Re-assert topmost after mapping: on Windows the flag set before
+        # withdraw() can be lost when the borderless window is remapped.
+        self._root.attributes("-topmost", True)
+        self._root.after(300, self._diagnose)
+        try:
+            self._root.focus_force()
+        except Exception:  # noqa: BLE001 - Windows may refuse the foreground
+            LOGGER.debug("Macro panel could not take keyboard focus", exc_info=True)
+
+    def _diagnose(self) -> None:
+        """Log where the panel ended up and what sits above it (visibility bugs)."""
+        root = self._root
+        if root is None:
+            return
+        try:
+            import ctypes
+            import ctypes.wintypes
+
+            root.update_idletasks()
+            user32 = ctypes.windll.user32
+            hwnd = int(user32.GetParent(root.winfo_id()) or root.winfo_id())
+            x, y = root.winfo_rootx(), root.winfo_rooty()
+            w, h = root.winfo_width(), root.winfo_height()
+            point = ctypes.wintypes.POINT(x + w // 2, y + h // 2)
+            top = user32.WindowFromPoint(point)
+            top_root = user32.GetAncestor(top, 2) if top else 0  # GA_ROOT
+            buf = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(top_root, buf, 64)
+            style = user32.GetWindowLongPtrW(hwnd, -20)
+            LOGGER.info(
+                "Macro panel shown %dx%d+%d+%d viewable=%s topmost=%s above=%s(%s)",
+                w, h, x, y,
+                root.winfo_viewable(),
+                bool(style & 0x00000008),
+                top_root == hwnd,
+                buf.value,
+            )
+        except Exception:  # noqa: BLE001 - diagnostics must never break the panel
+            LOGGER.debug("Macro panel diagnosis failed", exc_info=True)
+
+    # -- drawing ---------------------------------------------------------
+    def _draw(self, width: int) -> None:
+        canvas = self._canvas
+        canvas.delete("all")
+        count = len(self._macros)
+        _, height = panel_size(count)
+        # Accent frame so the panel reads as an overlay even over dark windows.
+        canvas.create_rectangle(0, 0, width, height, fill=_BG, outline=_ACCENT, width=2)
+        title = "Macros" + (f" · {self._profile}" if self._profile else "")
+        canvas.create_text(
+            _PAD,
+            _TITLE_H // 2,
+            text=title,
+            anchor="w",
+            fill=_MUTED,
+            font=("Segoe UI", 10, "bold"),
+        )
+        cx0, cy0, cx1, cy1 = close_rect(width)
+        canvas.create_text(
+            (cx0 + cx1) / 2,
+            (cy0 + cy1) / 2,
+            text="✕",
+            fill=_MUTED,
+            font=("Segoe UI", 10),
+            tags=("close",),
+        )
+        for index in range(len(self._macros)):
+            self._paint_block(index, hover=False)
+
+    def _paint_block(self, index: int, *, hover: bool) -> None:
+        canvas = self._canvas
+        tag = f"block{index}"
+        canvas.delete(tag)
+        macro = self._macros[index]
+        x0, y0, x1, y1 = block_rect(index, len(self._macros))
+        canvas.create_rectangle(
+            x0, y0, x1, y1,
+            fill=_BLOCK_HOVER if hover else _BLOCK,
+            outline=_ACCENT if hover else _BORDER,
+            tags=(tag,),
+        )
+        canvas.create_text(
+            (x0 + x1) / 2,
+            y0 + _BLOCK_H * 0.38,
+            text=macro.display_name,
+            fill=_TEXT,
+            font=("Segoe UI", 10, "bold"),
+            tags=(tag,),
+        )
+        canvas.create_text(
+            (x0 + x1) / 2,
+            y0 + _BLOCK_H * 0.72,
+            text=macro.name,
+            fill=_MUTED,
+            font=("Segoe UI", 8),
+            tags=(tag,),
+        )
+
+    # -- events ----------------------------------------------------------
+    def _bind(self) -> None:
+        canvas = self._canvas
+        canvas.bind("<Button-1>", self._on_click)
+        canvas.bind("<Motion>", self._on_motion)
+        canvas.bind("<Leave>", lambda event: self._set_hover(-1))
+        self._root.bind("<Escape>", lambda event: self._cancel())
+        self._root.bind("<FocusOut>", self._on_focus_out)
+
+    def _on_click(self, event) -> None:  # noqa: ANN001 - Tk event
+        width, _ = panel_size(len(self._macros))
+        if _in_rect(event.x, event.y, close_rect(width)):
+            self._cancel()
+            return
+        index = hit_block(event.x, event.y, len(self._macros))
+        if index is not None:
+            self._pick(index)
+
+    def _on_motion(self, event) -> None:  # noqa: ANN001 - Tk event
+        width, _ = panel_size(len(self._macros))
+        over_close = _in_rect(event.x, event.y, close_rect(width))
+        index = hit_block(event.x, event.y, len(self._macros))
+        self._set_hover(-1 if (index is None or over_close) else index)
+        self._canvas.config(cursor="hand2" if (index is not None or over_close) else "")
+
+    def _set_hover(self, index: int) -> None:
+        if index == self._hover:
+            return
+        if 0 <= self._hover < len(self._macros):
+            self._paint_block(self._hover, hover=False)
+        self._hover = index
+        if 0 <= index < len(self._macros):
+            self._paint_block(index, hover=True)
+
+    def _on_focus_out(self, event) -> None:  # noqa: ANN001 - Tk event
+        # Clicking another window dismisses the panel, like the former
+        # "clic à côté pour annuler" of the fullscreen page. The delay at
+        # startup skips the focus settling of the window creation itself.
+        if self._focus_armed:
+            self._cancel()
+
+    # -- completion ------------------------------------------------------
+    def _pick(self, index: int) -> None:
+        if self._finished or not 0 <= index < len(self._macros):
+            return
+        self._finished = True
+        name = self._macros[index].name
+        self._shutdown()
+        self._run_callback("pick", self._on_pick, name)
+
+    def _cancel(self) -> None:
+        if self._finished:
+            return
+        self._finished = True
+        self._shutdown()
+        self._run_callback("cancel", self._on_cancel)
+
+    def _shutdown(self) -> None:
+        """Destroy the window now (called from the overlay thread only)."""
+        self._closing.set()
+        root = self._root
+        self._root = None
+        self._canvas = None
+        if root is not None:
+            try:
+                root.destroy()
+            except Exception:  # noqa: BLE001 - already destroyed
+                pass
+
+    @staticmethod
+    def _run_callback(kind: str, callback: Callable[..., object], *args: object) -> None:
+        if callback is None:
+            return
+        try:
+            callback(*args)
+        except Exception:  # noqa: BLE001 - callbacks must never break the panel
+            LOGGER.exception("Macro panel %s callback failed", kind)
+
+
+__all__ = [
+    "MacroOverlayPanel",
+    "block_rect",
+    "close_rect",
+    "grid_shape",
+    "hit_block",
+    "panel_origin",
+    "panel_size",
+]

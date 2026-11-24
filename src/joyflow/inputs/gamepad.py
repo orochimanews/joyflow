@@ -30,6 +30,30 @@ HAT_BUTTONS = {
     (1, -1): "dpad_down",
 }
 
+# Raw GUID byte 14 carries the SDL driver signature (SDL2 source, SDL_joystick.c).
+SDL_BACKENDS = {
+    "x": "XInput",
+    "r": "RawInput",
+    "w": "Windows.Gaming.Input",
+    "h": "HIDAPI",
+    "d": "DirectInput",
+}
+
+
+def joystick_backend(joystick) -> str:
+    """Best-effort SDL backend name for a pygame joystick."""
+    try:
+        guid = joystick.get_guid()
+    except Exception:  # noqa: BLE001
+        return "unknown"
+    if len(guid) != 32:
+        return "unknown"
+    try:
+        signature = chr(int(guid[28:30], 16))
+    except ValueError:
+        return "unknown"
+    return SDL_BACKENDS.get(signature, f"unknown ({signature!r})")
+
 
 class GamepadReader(Protocol):
     @property
@@ -123,6 +147,13 @@ class PyGameGamepad:
         if self._pygame is not None:
             return True
         os.environ.setdefault("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+        # RawInput gamepads deliver their state through WM_INPUT messages sent
+        # to a message-only window. Without SDL's joystick thread, those
+        # messages are only dispatched when the app pumps Win32 messages on
+        # the thread that opened the device - the dummy video driver never
+        # does, so the pad looked frozen unless its console had focus. The
+        # dedicated thread pumps them continuously, focus or not.
+        os.environ.setdefault("SDL_JOYSTICK_THREAD", "1")
         os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
         # SDL refreshes joystick state only while events are pumped. Pumping
         # requires an initialised video subsystem; the dummy driver gives us
@@ -202,7 +233,12 @@ class PyGameGamepad:
             self._button_count = joystick.get_numbuttons()
             self._axis_count = joystick.get_numaxes()
             self._last_count = count
-            LOGGER.info("Gamepad connected: %s (index=%s)", device_name, index)
+            LOGGER.info(
+                "Gamepad connected: %s (index=%s, backend=%s)",
+                device_name,
+                index,
+                joystick_backend(joystick),
+            )
             return
 
         self._last_count = count

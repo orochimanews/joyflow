@@ -50,6 +50,7 @@ def update_settings(payload: SettingsUpdateRequest, context: AppContext = Depend
     if target_profile and not context.controller.activate_profile(target_profile):
         raise HTTPException(status_code=400, detail="Impossible de charger ce profil.")
     context.controller.on_settings_changed(settings)
+    context.overlay.apply_settings(settings)
     context.database.log_event("info", "settings", "Paramètres enregistrés")
     status = context.controller.status()
     return {

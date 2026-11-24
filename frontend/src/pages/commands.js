@@ -36,7 +36,7 @@ export function mount(root) {
   let searchTimer = null;
 
   page.append(
-    pageHeader("Commandes", "Le vocabulaire disponible dans actions.toml.", []),
+    pageHeader("Commandes", "Le vocabulaire disponible dans main.toml.", []),
     h(
       "div",
       { class: "card", style: { padding: "10px 12px" } },

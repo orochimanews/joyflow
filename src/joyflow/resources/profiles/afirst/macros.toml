@@ -1,0 +1,43 @@
+# Macros du profil, lancées avec la commande `macro()` (voir commands.md).
+#
+# Elles peuvent aussi être écrites dans n'importe quel fichier
+# actions/*.toml : tout bloc [[macro]] y est reconnu. Ce fichier reste
+# l'emplacement dédié ; en cas de doublon, ces macros gagnent.
+#
+# `macro()` ouvre le sélecteur plein écran : le curseur va au centre de
+# l'écran, chaque macro est un bloc cliquable. Cliquer un bloc exécute toute
+# la chaîne `commands` puis referme le sélecteur ; Échap ou un clic hors des
+# blocs annule.
+#
+# name     : identifiant unique, aussi utilisé par macro(name="...")
+# label    : texte affiché sur le bloc (optionnel, défaut : name)
+# commands : une ou plusieurs commandes (voir commands.md, pas de move/scroll)
+# enabled  : true (défaut) ou false
+#
+# Pour ouvrir le sélecteur, lie la commande à un bouton dans actions/main.toml :
+#
+# [[action]]
+# name = "macro_picker"
+# label = "Sélecteur de macros"
+# button = "r3"
+# commands = ["macro()"]
+
+[[macro]]
+name = "capture"
+label = "Capture d'écran"
+commands = ['key(keys="win+shift+s")']
+
+[[macro]]
+name = "copier"
+label = "Copier"
+commands = ['key(keys="ctrl+c")']
+
+[[macro]]
+name = "coller"
+label = "Coller"
+commands = ['key(keys="ctrl+v")']
+
+[[macro]]
+name = "afficher_bureau"
+label = "Afficher le bureau"
+commands = ['key(keys="win+d")']

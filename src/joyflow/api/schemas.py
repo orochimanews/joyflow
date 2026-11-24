@@ -31,8 +31,25 @@ class AppSettingsPatch(BaseModel):
     joy_on_start: bool | None = None
 
 
+class CursorSettingsPatch(BaseModel):
+    speed: float | None = Field(default=None, ge=0.25, le=4.0)
+    x_ratio: float | None = Field(default=None, ge=0.25, le=4.0)
+
+
 class HotkeyPatch(BaseModel):
     toggle_joy: str | None = Field(default=None, max_length=120)
+
+
+class OverlaySettingsPatch(BaseModel):
+    enabled: bool | None = None
+    size: int | None = Field(default=None, ge=12, le=160)
+    margin_x: int | None = Field(default=None, ge=0, le=2000)
+    margin_y: int | None = Field(default=None, ge=0, le=2000)
+    opacity: int | None = Field(default=None, ge=20, le=100)
+    background: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+    background_to: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+    text_color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+    labels: dict[str, str] | None = None
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -40,8 +57,14 @@ class SettingsUpdateRequest(BaseModel):
 
     ui: UISettingsPatch | None = None
     app: AppSettingsPatch | None = None
+    cursor: CursorSettingsPatch | None = None
     hotkeys: HotkeyPatch | None = None
+    overlay: OverlaySettingsPatch | None = None
 
 
 class OpenFileRequest(BaseModel):
     path: str = Field(min_length=1, max_length=512)
+
+
+class OverlaySelectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=32)

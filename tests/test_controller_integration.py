@@ -30,15 +30,10 @@ def test_real_controller_pipeline(config):
         assert wait_for(lambda: desktop.clicks == [("left", 1)])
         pad.feed(GamepadState())
 
-        # Start -> media mode, then A -> media play/pause.
-        pad.feed(GamepadState(buttons=frozenset({"start"})))
-        assert wait_for(lambda: ctx.controller.status()["mode"] == "media")
+        # LB scrolls three notches up through the executor chain.
+        pad.feed(GamepadState(buttons=frozenset({"lb"})))
+        assert wait_for(lambda: desktop.scrolls == [3])
         pad.feed(GamepadState())
-        time.sleep(0.05)
-        pad.feed(GamepadState(buttons=frozenset({"a"})))
-        assert wait_for(lambda: desktop.media == ["media_play_pause"])
-        pad.feed(GamepadState())
-        assert wait_for(lambda: ctx.controller.status()["mode"] == "media")
     finally:
         ctx.controller.stop()
         ctx.database.close()
@@ -77,7 +72,7 @@ def test_profile_activation_swaps_bindings(config):
         ctx.profiles.create("alternate")
         # The alternate profile is a copy, so A still clicks. Move its binding
         # to an unused button to prove the engine swapped profiles.
-        actions_path = config.data_dir / "alternate" / "actions.toml"
+        actions_path = config.data_dir / "alternate" / "actions" / "main.toml"
         actions_path.write_text(
             actions_path.read_text(encoding="utf-8").replace(
                 'button = "a"', 'button = "r3"'
@@ -112,6 +107,41 @@ def test_stats_and_events_are_recorded(config):
         events = ctx.database.recent_events(limit=20)
         assert any("Démarrage" in event["message"] for event in events)
         assert wait_for(lambda: any(stat["name"] == "click_left" for stat in ctx.database.top_actions()))
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_macro_picker_centers_cursor_and_warns_without_window(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        # Tests run without a webview loop: the session is refused, but the
+        # cursor is centered first and the unavailability is logged.
+        assert ctx.controller.show_macro_picker() is False
+        assert desktop.moves_absolute == [(960, 540)]
+        assert ctx.controller.macro_picker.is_open is False
+        events = ctx.database.recent_events(limit=50)
+        assert any("Sélecteur de macros indisponible" in event["message"] for event in events)
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_run_macro_executes_stored_chain(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        assert ctx.controller.run_macro("capture") is True
+        assert wait_for(lambda: desktop.hotkeys == ["win+shift+s"])
+        assert wait_for(lambda: any(
+            stat["name"] == "macro:capture" for stat in ctx.database.top_actions()
+        ))
+        assert ctx.controller.run_macro("nope") is False
     finally:
         ctx.controller.stop()
         ctx.database.close()

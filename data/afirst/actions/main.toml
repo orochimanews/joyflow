@@ -1,0 +1,140 @@
+# Actions du profil afirst.
+#
+# button   : bouton ou axe de la manette (voir joypad.md)
+# trigger  : press (défaut), release, hold, analog
+# commands : une ou plusieurs commandes (voir commands.md)
+# mode     : normal, grid, "*" ou "all" pour tous les modes
+#
+# Les commandes analogiques (move, scroll) doivent être liées à un stick
+# (left_stick / right_stick) ou à une gâchette (lt / rt).
+
+[[action]]
+name = "cursor_move"
+label = "Déplacer le curseur"
+mode = "main"
+button = "left_stick"
+trigger = "analog"
+commands = ['move(speed=1200, curve=1.7, deadzone=0.16, accel=0.08)']
+
+[[action]]
+name = "normal_scroll"
+label = "Défiler avec le stick droit"
+mode = "main"
+button = "right_stick"
+trigger = "analog"
+commands = ['scroll(amount=8, curve=1.8, deadzone=0.2)']
+
+
+[[action]]
+name = "click_left"
+mode = "main"
+button = "a"
+commands = ['click(button="left")']
+
+[[action]]
+name = "click_right"
+mode = "main"
+button = ""
+commands = ['click(button="right")']
+
+[[action]]
+name = "click_middle"
+mode = "main"
+button = "x"
+commands = ['click(button="middle")']
+
+[[action]]
+name = "drag_toggle"
+label = "Glisser-déposer"
+mode = "main"
+button = "r3"
+commands = ["drag()"]
+
+
+[[action]]
+name = "arrow_up"
+mode = "main"
+button = "dpad_up"
+commands = ['key(keys="up")']
+
+[[action]]
+name = "arrow_down"
+mode = "main"
+button = "dpad_down"
+commands = ['key(keys="down")']
+
+[[action]]
+name = "arrow_left"
+mode = "main"
+button = "dpad_left"
+commands = ['key(keys="left")']
+
+[[action]]
+name = "arrow_right"
+mode = "main"
+button = "dpad_right"
+commands = ['key(keys="right")']
+
+
+
+
+[[action]]
+name = "gachette_left"
+mode = "main"
+button = "lt"
+commands = ['key(keys="ctrl+w")']
+
+[[action]]
+name = "gachette_right"
+mode = "main"
+button = "rt"
+commands = ['key(keys="ctrl+t")']
+
+[[action]]
+name = "bouton_left"
+mode = "main"
+button = "lb"
+commands = ['key(keys="ctrl+shift+tab")']
+
+[[action]]
+name = "bouton_right"
+mode = "main"
+button = "rb"
+commands = ['key(keys="ctrl+tab")']
+
+
+[[action]]
+name = "guide"
+mode = "main"
+button = "guide"
+commands = ['key(keys="win+tab")']
+
+
+
+
+# --- Mode grille (commande one-shot) --------------------------------------
+# La commande grid() arme la grille 3x3 sans changer de mode : le curseur va
+# au centre de l'écran, une inclinaison du stick place le curseur au centre
+# de la case visée. Rappuyer sur le bouton (ou attendre 2 s) annule. Le stick
+# et le seuil se règlent dans la commande : grid(stick="right", threshold=0.6).
+
+[[action]]
+name = "grid_pick"
+label = "Grille 3x3"
+mode = "main"
+button = ""
+commands = ["grid()"]
+
+[[action]]
+name = "open_macros"
+label = "Sélecteur de macros"
+mode = "main"
+button = ""
+commands = ["macro()"]
+
+# --- Actions globales (tous les modes) -----------------------------------
+
+
+# button guide
+
+# actions = ['key(keys="ctrl+a")']

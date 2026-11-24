@@ -53,7 +53,7 @@ class BackendServer:
     def stop(self) -> None:
         self._server.should_exit = True
         if self._thread is not None:
-            self._thread.join(timeout=3.0)
+            self._thread.join(timeout=2.0)
             self._thread = None
 
 

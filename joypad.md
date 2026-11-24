@@ -107,25 +107,25 @@ Le champ `[device].name` filtre les périphériques par sous-chaîne de nom ;
 laisse-le vide pour accepter la première manette. `[device].index` priorise un
 périphérique quand plusieurs sont branchés.
 
-## Utilisation dans actions.toml
+## Utilisation dans les fichiers d'actions
 
 ```toml
 [[action]]
 name = "cursor_move"
-mode = "desktop"
+mode = "normal"
 button = "left_stick"   # axe
 trigger = "analog"      # obligatoire pour move/scroll
 commands = ['move(speed=1150)']
 
 [[action]]
 name = "click_left"
-mode = "desktop"
+mode = "normal"
 button = "a"            # bouton numérique
 commands = ['click(button="left")']
 
 [[action]]
 name = "shoot"
-mode = "desktop"
+mode = "normal"
 button = "rt"           # gâchette utilisée comme bouton
 trigger = "press"
 commands = ['click(button="left")']
@@ -137,5 +137,9 @@ Types de déclenchement :
 - `release` : au relâchement.
 - `hold` : appui puis répétition toutes les `repeat_ms` millisecondes.
 - `analog` : valeur continue à chaque tick (sticks et gâchettes).
+
+`button` est facultatif : vide (`button = ""`) ou absent, l'action est conservée
+sans liaison manette (étiquette « Non liée » dans la page **Actions**) et n'est
+jamais déclenchée.
 
 Voir aussi : [commands.md](commands.md), [README.md](README.md).

@@ -15,11 +15,18 @@ class FakeControls:
         self.modes: list[str] = []
         self.joy_calls: list[str] = []
         self.profiles: list[str] = []
+        self.pickers: list[tuple[dict[str, str], int]] = []
+        self.macros_run: list[str] = []
+        self.picker_opens: int = 0
+        self.picker_available = True
         self.enabled = True
 
     def set_mode(self, name: str) -> bool:
         self.modes.append(name)
-        return name in {"desktop", "scroll"}
+        return name in {"normal", "nav"}
+
+    def arm_mode_picker(self, mapping: dict[str, str], timeout_ms: int) -> None:
+        self.pickers.append((dict(mapping), timeout_ms))
 
     def set_joy(self, enabled: bool) -> bool:
         self.enabled = enabled
@@ -34,13 +41,21 @@ class FakeControls:
         self.profiles.append(name)
         return name == "afirst"
 
+    def show_macro_picker(self) -> bool:
+        self.picker_opens += 1
+        return self.picker_available
+
+    def run_macro(self, name: str) -> bool:
+        self.macros_run.append(name)
+        return name == "capture"
+
 
 def action(*commands: str, name: str = "test") -> ActionDef:
     calls, errors = parse_commands(list(commands))
     assert not errors
     return ActionDef(
         name=name,
-        mode="desktop",
+        mode="normal",
         source="a",
         trigger="press",
         commands=tuple(calls),
@@ -81,7 +96,7 @@ def test_button_chain_executes_in_order(setup):
             "scroll_steps(amount=4)",
             'key(keys="ctrl+c")',
             'text(value="hello")',
-            'mode(name="scroll")',
+            'mode(name="nav")',
             'profile(name="afirst")',
             'volume(action="up")',
             'media(action="next")',
@@ -93,7 +108,7 @@ def test_button_chain_executes_in_order(setup):
     assert desktop.scrolls == [4]
     assert desktop.hotkeys == ["ctrl+c"]
     assert desktop.texts == ["hello"]
-    assert controls.modes == ["scroll"]
+    assert controls.modes == ["nav"]
     assert controls.profiles == ["afirst"]
     assert desktop.media == ["media_volume_up", "media_next"]
     assert desktop.opened == ["https://example.com"]
@@ -106,6 +121,22 @@ def test_unknown_mode_logs_error_and_stops_chain(setup):
     assert controls.modes == ["nope"]
     assert desktop.clicks == []
     assert any(level == "error" for level, _, _ in events)
+
+
+def test_mode_pick_arms_picker_with_mapping(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action('mode_pick(up="nav", down="normal", timeout=3000)'))
+    wait_idle(executor)
+    assert controls.pickers == [
+        ({"up": "nav", "down": "normal", "left": "", "right": ""}, 3000)
+    ]
+
+
+def test_mode_pick_defaults_to_no_mapping(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action("mode_pick()"))
+    wait_idle(executor)
+    assert controls.pickers == [({"up": "", "down": "", "left": "", "right": ""}, 2000)]
 
 
 def test_drag_toggle_and_release_all(setup):
@@ -146,9 +177,84 @@ def test_analog_deadzone_blocks_small_input(setup):
     assert desktop.moves == []
 
 
+def test_cursor_speed_multiplier_scales_move(setup):
+    executor, desktop, _, _ = setup
+    move_action = action('move(speed=1000, curve=1.0, deadzone=0.0, accel=0.0)', name="cursor")
+    executor.set_cursor_speed(2.0)
+    executor.analog(move_action, 0.5, 0.0, 0.1)
+    assert desktop.moves == [(100, 0)]
+
+    executor.set_cursor_speed(0.5)
+    executor.analog(move_action, 0.5, 0.0, 0.1)
+    assert desktop.moves == [(100, 0), (25, 0)]
+
+    # Out-of-range values are clamped, not trusted.
+    executor.set_cursor_speed(99.0)
+    executor.analog(move_action, 0.5, 0.0, 0.1)
+    assert desktop.moves == [(100, 0), (25, 0), (200, 0)]
+
+
+def test_cursor_x_ratio_scales_horizontal_only(setup):
+    executor, desktop, _, _ = setup
+    move_action = action('move(speed=1000, curve=1.0, deadzone=0.0, accel=0.0)', name="cursor")
+
+    executor.set_cursor_x_ratio(1.5)
+    executor.analog(move_action, 0.5, 0.4, 0.1)
+    assert desktop.moves == [(75, 40)]
+
+    # Vertical travel is untouched by the ratio.
+    executor.set_cursor_x_ratio(0.5)
+    executor.analog(move_action, 0.5, 0.4, 0.1)
+    assert desktop.moves == [(75, 40), (25, 40)]
+
+    # The global speed multiplier and the ratio stack.
+    executor.set_cursor_speed(2.0)
+    executor.set_cursor_x_ratio(1.5)
+    executor.analog(move_action, 0.5, 0.4, 0.1)
+    assert desktop.moves == [(75, 40), (25, 40), (150, 80)]
+
+    # Out-of-range values are clamped, not trusted.
+    executor.set_cursor_x_ratio(99.0)
+    executor.analog(move_action, 0.5, 0.4, 0.1)
+    assert desktop.moves == [(75, 40), (25, 40), (150, 80), (400, 80)]
+
+    # Releasing the stick still stops instantly with a non-neutral ratio.
+    executor.analog(move_action, 0.0, 0.0, 0.1)
+    assert len(desktop.moves) == 4
+
+
+def test_cursor_x_ratio_stacks_with_command_vertical_scale(setup):
+    executor, desktop, _, _ = setup
+    move_action = action(
+        'move(speed=1000, curve=1.0, deadzone=0.0, accel=0.0, vertical_scale=0.5)',
+        name="cursor",
+    )
+    executor.set_cursor_x_ratio(1.5)
+    executor.analog(move_action, 0.5, 0.4, 0.1)
+    assert desktop.moves == [(75, 20)]
+
+
+def test_cursor_x_ratio_defaults_to_neutral(setup):
+    executor, desktop, _, _ = setup
+    move_action = action('move(speed=1000, curve=1.0, deadzone=0.0, accel=0.0)', name="cursor")
+    executor.analog(move_action, 0.5, 0.4, 0.1)
+    assert desktop.moves == [(50, 40)]
+
+
+def test_analog_move_stops_on_release(setup):
+    executor, desktop, _, _ = setup
+    move_action = action('move(speed=1000, curve=1.0, deadzone=0.0, accel=0.1)', name="cursor")
+    executor.analog(move_action, 1.0, 0.0, 0.05)
+    assert desktop.moves, "the cursor should move while the stick is pushed"
+    # Stick released: no glide, the cursor stops immediately.
+    moves = len(desktop.moves)
+    executor.analog(move_action, 0.0, 0.0, 0.05)
+    assert len(desktop.moves) == moves
+
+
 def test_analog_scroll_accumulates_notches(setup):
     executor, desktop, _, _ = setup
-    scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="scroll")
+    scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="nav")
     for _ in range(4):
         executor.analog(scroll_action, 0.0, -0.25, 0.1)
     assert desktop.scrolls == [1]
@@ -161,7 +267,7 @@ def test_analog_scroll_accumulates_notches(setup):
 
 def test_analog_reset_clears_residuals(setup):
     executor, desktop, _, _ = setup
-    scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="scroll")
+    scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="nav")
     executor.analog(scroll_action, 0.0, -0.25, 0.1)
     executor.reset_analog()
     for _ in range(4):
@@ -173,3 +279,68 @@ def test_stop_is_idempotent(setup):
     executor, _, _, _ = setup
     executor.stop()
     executor.stop()
+
+
+def test_grid_entry_centers_cursor(setup):
+    executor, desktop, _, events = setup
+    desktop.screen = (1920, 1080)
+    executor.on_mode_entered("grid", grid=True)
+    assert desktop.moves_absolute == [(960, 540)]
+    assert any("curseur au centre" in message for _, _, message in events)
+
+
+def test_mode_entry_without_grid_does_nothing(setup):
+    executor, desktop, _, _ = setup
+    executor.on_mode_entered("nav", grid=False)
+    assert desktop.moves_absolute == []
+
+
+def test_grid_pick_moves_to_cell_center(setup):
+    executor, desktop, _, events = setup
+    desktop.screen = (1920, 1080)
+    executor.on_grid_pick(0, 0)
+    executor.on_grid_pick(2, 1)
+    # Cellules de 640x720 : centres (320, 180) et (1600, 540).
+    assert desktop.moves_absolute == [(320, 180), (1600, 540)]
+    assert any("colonne 1, ligne 1" in message for _, _, message in events)
+
+
+def test_grid_pick_does_not_click(setup):
+    executor, desktop, _, _ = setup
+    desktop.screen = (1920, 1080)
+    executor.on_grid_pick(0, 0)
+    assert desktop.moves_absolute == [(320, 180)]
+    assert desktop.clicks == []
+    assert desktop.pressed == []
+    assert desktop.released == []
+
+
+def test_grid_pick_ignores_unknown_screen(setup):
+    executor, desktop, _, _ = setup
+    desktop.screen = (0, 0)
+    executor.on_grid_pick(1, 1)
+    assert desktop.moves_absolute == []
+
+
+def test_macro_without_name_opens_picker(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action("macro()"))
+    wait_idle(executor)
+    assert controls.picker_opens == 1
+    assert controls.macros_run == []
+
+
+def test_macro_with_name_runs_stored_macro(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action('macro(name="capture")'))
+    wait_idle(executor)
+    assert controls.macros_run == ["capture"]
+    assert controls.picker_opens == 0
+
+
+def test_macro_unknown_name_fails_chain(setup):
+    executor, _, controls, events = setup
+    executor.submit(action('macro(name="nope")', 'log(message="never")'))
+    wait_idle(executor)
+    assert controls.macros_run == ["nope"]
+    assert any("macro inconnue" in message for _, _, message in events)

@@ -1,5 +1,18 @@
 # Profil de contrôle Joyflow.
 # Le nom du profil est le nom du dossier ; ce fichier décrit les modes.
-description = "Souris au stick gauche, clics sur A/B/X, glisser-déposer sur Y."
-default_mode = "desktop"
-modes = ["desktop", "scroll", "media"]
+# [mode_options.<mode>] permet de régler un mode :
+#   behavior  : "toggle" (défaut, rappuyer sur la touche du mode pour sortir)
+#               ou "oneshot" (le mode se referme après une touche)
+#   grid      : true = mode grille 3x3 (curseur centré à l'entrée, le stick
+#               choisit une case puis le mode se referme ; aucun clic)
+#   stick     : stick utilisé par la grille ("left" ou "right")
+#   threshold : inclinaison du stick qui valide une case (0.1 à 0.95)
+description = "Souris au stick gauche, clics sur A/B/X, glisser-déposer sur Y, grille 3x3 sur L3."
+default_mode = "normal"
+modes = ["normal", "grid"]
+
+[mode_options.grid]
+behavior = "oneshot"
+grid = true
+stick = "left"  # "left" (défaut) ou "right" : stick qui choisit la case
+threshold = 0.5

@@ -16,13 +16,14 @@ from pathlib import Path
 from joyflow.config import AppConfig
 from joyflow.domain.engine import Engine
 from joyflow.domain.gamepad_state import EMPTY_STATE
-from joyflow.domain.profile import GamepadMapping, ProfileDef
+from joyflow.domain.profile import GLOBAL_MODE, ActionDef, GamepadMapping, MacroDef, ProfileDef
 from joyflow.inputs.desktop import DesktopInput, PynputDesktop
 from joyflow.inputs.gamepad import GamepadReader, PyGameGamepad
 from joyflow.inputs.unavailable import UnavailableDesktop
 from joyflow.services.database import Database
 from joyflow.services.executor import RoutineExecutor
 from joyflow.services.hotkeys import GlobalHotkeyManager
+from joyflow.services.overlay import MacroPicker
 from joyflow.services.profile_store import ProfileError, ProfileStore
 from joyflow.services.settings_store import SettingsStore
 
@@ -67,6 +68,9 @@ class ControllerService:
             self._desktop_available = False
             desktop = UnavailableDesktop(str(exc))
             self._last_error = f"Contrôle du bureau indisponible : {exc}"
+        self._desktop = desktop
+
+        self._picker = MacroPicker()
 
         self._executor = RoutineExecutor(
             desktop=desktop,
@@ -96,6 +100,8 @@ class ControllerService:
             mode=profile.default_mode,
         )
         self._executor.start()
+        self._executor.set_cursor_speed(settings.cursor.speed)
+        self._executor.set_cursor_x_ratio(settings.cursor.x_ratio)
         self._thread = threading.Thread(target=self._loop, name="joyflow-controller", daemon=True)
         self._thread.start()
         if self._enable_global_hotkeys:
@@ -108,9 +114,10 @@ class ControllerService:
     def stop(self) -> None:
         self._stop.set()
         if self._thread is not None:
-            self._thread.join(timeout=2.0)
+            self._thread.join(timeout=1.0)
             self._thread = None
         self._hotkeys.stop()
+        self._picker.close()
         self._executor.stop()
         if self._gamepad is not None and hasattr(self._gamepad, "close"):
             self._gamepad.close()
@@ -194,6 +201,55 @@ class ControllerService:
             self._record("info", "mode", f"Mode « {current} » activé")
         return success
 
+    def arm_grid_pick(self, stick: str, threshold: float, timeout_ms: int = 2000) -> None:
+        """Arm the one-shot 3x3 grid pick without leaving the current mode.
+
+        The cursor is centered first (same starting point as the grid mode),
+        so the flick direction maps to a screen cell from a known position.
+        """
+        with self._lock:
+            engine = self._engine
+            if engine is None:
+                return
+            armed = engine.arm_grid_pick(stick, threshold, timeout_ms)
+        if armed:
+            self._center_cursor()
+            self._record("info", "mode", f"Grille 3x3 armée (stick {stick})")
+        else:
+            self._record("warning", "mode", "Grille 3x3 non armée (contrôle désactivé)")
+
+    def arm_mode_picker(self, mapping: dict[str, str], timeout_ms: int = 2000) -> None:
+        """Arm the one-shot mode picker: a d-pad direction picks a mode.
+
+        Directions are ``up``/``down``/``left``/``right`` tied to mode names.
+        Unknown modes are dropped with a journal warning; if no direction
+        points at an existing mode, the chain fails like an unknown ``mode()``.
+        """
+        with self._lock:
+            engine = self._engine
+            modes = set(engine.modes) if engine else set()
+        entries: dict[str, str] = {}
+        for direction in ("up", "down", "left", "right"):
+            mode = str(mapping.get(direction, "")).strip()
+            if not mode:
+                continue
+            if mode in modes:
+                entries[direction] = mode
+            else:
+                self._record(
+                    "warning",
+                    "mode",
+                    f"Sélection de mode : flèche « {direction} » vers un mode inconnu (« {mode} »)",
+                )
+        if not entries:
+            raise ValueError("aucune flèche ne pointe vers un mode existant")
+        with self._lock:
+            armed = engine.arm_mode_picker(entries, timeout_ms) if engine else False
+        if not armed:
+            return
+        summary = ", ".join(f"{direction} → {mode}" for direction, mode in sorted(entries.items()))
+        self._record("info", "mode", f"Sélection de mode armée ({summary})")
+
     def activate_profile(self, name: str) -> bool:
         if not self._profiles.exists(name):
             return False
@@ -244,7 +300,9 @@ class ControllerService:
         self._hotkeys.start("")
 
     def on_settings_changed(self, settings) -> None:
-        """Restart the global shortcut after a settings save."""
+        """Re-apply live settings after a settings save."""
+        self._executor.set_cursor_speed(settings.cursor.speed)
+        self._executor.set_cursor_x_ratio(settings.cursor.x_ratio)
         if self._hotkeys_enabled:
             self._hotkeys.start(settings.hotkeys.toggle_joy)
 
@@ -311,6 +369,15 @@ class ControllerService:
             "description": profile.description,
             "default_mode": profile.default_mode,
             "modes": list(profile.modes),
+            "mode_options": {
+                definition.name: {
+                    "behavior": definition.behavior,
+                    "grid": definition.grid,
+                    "stick": definition.stick,
+                    "threshold": definition.threshold,
+                }
+                for definition in profile.mode_defs
+            },
             "errors": list(profile.errors),
             "warnings": list(profile.warnings),
             "mapping": {
@@ -325,6 +392,80 @@ class ControllerService:
     def current_profile(self) -> ProfileDef | None:
         with self._lock:
             return self._profile
+
+    @property
+    def macro_picker(self) -> MacroPicker:
+        return self._picker
+
+    # -- macros --------------------------------------------------------
+    def show_macro_picker(self) -> bool:
+        """Open the compact macro picker panel for the active profile."""
+        profile = self.current_profile()
+        macros = tuple(
+            macro
+            for macro in (profile.macros if profile else ())
+            if macro.enabled and macro.commands and not macro.errors
+        )
+        if not macros:
+            self._record(
+                "warning",
+                "macro",
+                "Aucune macro valide à afficher (macros.toml ou actions/*.toml du profil actif)",
+            )
+            return False
+        self._center_cursor()
+        opened = self._picker.open(
+            macros,
+            profile.name if profile else "",
+            on_pick=self._submit_macro,
+            on_cancel=lambda: self._record("info", "macro", "Sélecteur de macros annulé"),
+        )
+        if opened:
+            self._record("info", "macro", f"Sélecteur de macros ouvert ({len(macros)} macros)")
+        else:
+            self._record(
+                "warning",
+                "macro",
+                "Sélecteur de macros indisponible (déjà ouvert, ou mode sans fenêtre)",
+            )
+        return opened
+
+    def run_macro(self, name: str) -> bool:
+        """Run a stored macro of the active profile by name."""
+        macro = self._find_macro(name)
+        if macro is None:
+            return False
+        self._submit_macro(macro)
+        return True
+
+    def _find_macro(self, name: str) -> MacroDef | None:
+        profile = self.current_profile()
+        for macro in profile.macros if profile else ():
+            if macro.name == name and macro.enabled and macro.commands and not macro.errors:
+                return macro
+        return None
+
+    def _submit_macro(self, macro: MacroDef) -> None:
+        """Queue a macro as a regular action chain on the executor worker."""
+        action = ActionDef(
+            name=f"macro:{macro.name}",
+            mode=GLOBAL_MODE,
+            source="macro",
+            trigger="press",
+            commands=macro.commands,
+            raw_commands=macro.raw_commands,
+            label=macro.display_name,
+        )
+        self._executor.submit(action)
+        self._record("info", "macro", f"Macro « {macro.display_name} » lancée")
+
+    def _center_cursor(self) -> None:
+        try:
+            width, height = self._desktop.screen_size()
+            if width > 0 and height > 0:
+                self._desktop.move_absolute(width // 2, height // 2)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to center the cursor for the macro picker")
 
     # -- internals ----------------------------------------------------
     def _record(self, level: str, category: str, message: str, detail: str | None = None) -> None:

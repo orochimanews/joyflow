@@ -36,8 +36,8 @@ l'injection passe par le backend local.
 
 ## ADR-004 — TOML : profils lus, settings réécrits
 
-**Décision** : `actions.toml`/`gamepad.toml`/`profile.toml` sont la source de
-vérité, jamais réécrits par l'UI. `settings.toml` est géré par l'application.
+**Décision** : `actions/*.toml`/`gamepad.toml`/`profile.toml` sont la source
+de vérité, jamais réécrits par l'UI. `settings.toml` est géré par l'application.
 
 **Pourquoi** : préserver les commentaires et l'édition manuelle. Les profils
 sont du contenu utilisateur, les settings un état applicatif.

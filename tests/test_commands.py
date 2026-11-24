@@ -74,3 +74,14 @@ def test_unknown_parameter_lists_allowed_names():
         parse_command("move(speedd=100)")
     assert "unknown parameter" in str(exc.value)
     assert "speed" in str(exc.value)
+
+
+def test_macro_without_name_opens_picker():
+    call = parse_command("macro()")
+    assert call.name == "macro"
+    assert call.params["name"] is None
+
+
+def test_macro_with_name_targets_stored_macro():
+    call = parse_command('macro(name="capture")')
+    assert call.params["name"] == "capture"

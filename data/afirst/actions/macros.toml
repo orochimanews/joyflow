@@ -1,0 +1,12 @@
+# Macros du profil afirst, lancées avec la commande `macro()` (voir commands.md).
+#
+# name     : identifiant unique, aussi utilisé par macro(name="...")
+# label    : texte affiché sur le bloc du sélecteur (optionnel, défaut : name)
+# commands : une ou plusieurs commandes (voir commands.md, pas de move/scroll)
+# enabled  : true (défaut) ou false
+
+[[macro]]
+name = "text_macro"
+commands = [
+    'text(value="text macro")',
+]

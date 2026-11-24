@@ -60,6 +60,7 @@ export const COMMAND_CATEGORY_LABELS = {
   flow: "Enchaînement",
   control: "Contrôle Joyflow",
   system: "Système",
+  macros: "Macros",
 };
 
 export function truncate(value, max = 140) {

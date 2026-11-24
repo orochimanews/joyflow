@@ -1,8 +1,14 @@
 """Read user-editable TOML profiles from ``data/<profile>/``.
 
-Files are the source of truth. The UI never rewrites ``actions.toml`` or
-``gamepad.toml``: it only reads them and offers to open them in the default
-editor. Invalid entries are reported, never silently applied.
+Files are the source of truth. The UI never rewrites the ``actions/*.toml``
+files or ``gamepad.toml``: it only reads them and offers to open them in the
+default editor. Invalid entries are reported, never silently applied.
+
+Actions live in the ``actions/`` subfolder (one ``[[action]]`` per file, any
+file name, ``main.toml`` included and read like the others, sorted by name).
+Macros are ``[[macro]]`` blocks: they may live in the optional root
+``macros.toml`` or inside any ``actions/*.toml`` file. Macros defined twice are
+ignored with an error, root ``macros.toml`` winning over ``actions/`` files.
 """
 
 from __future__ import annotations
@@ -23,8 +29,11 @@ from joyflow.domain.profile import (
     GLOBAL_MODE,
     ActionDef,
     GamepadMapping,
+    MacroDef,
+    ModeDef,
     ProfileDef,
     infer_trigger,
+    parse_mode_options,
     validate_action_trigger,
     validate_analog_commands,
 )
@@ -33,8 +42,10 @@ from joyflow.paths import default_profiles_dir
 LOGGER = logging.getLogger("joyflow.profiles")
 
 NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,32}$")
+MACRO_NAME_RE = NAME_RE
 RESERVED_NAMES = {"logs", "assets", "node_modules", "__pycache__", "dist", "build"}
 AXIS_KEYS = {"left_x", "left_y", "right_x", "right_y", "lt", "rt"}
+ACTIONS_DIRNAME = "actions"
 
 
 class ProfileError(ValueError):
@@ -82,7 +93,7 @@ class ProfileStore:
         for entry in sorted(self.data_dir.iterdir(), key=lambda item: item.name.lower()):
             if not entry.is_dir() or entry.name.lower() in RESERVED_NAMES or entry.name.startswith("."):
                 continue
-            if (entry / "profile.toml").exists() or (entry / "actions.toml").exists():
+            if (entry / "profile.toml").exists() or self._has_action_files(entry):
                 names.append(entry.name)
         return names
 
@@ -90,7 +101,13 @@ class ProfileStore:
         if not NAME_RE.fullmatch(name) or name.lower() in RESERVED_NAMES:
             return False
         folder = self.data_dir / name
-        return folder.is_dir() and ((folder / "profile.toml").exists() or (folder / "actions.toml").exists())
+        return folder.is_dir() and ((folder / "profile.toml").exists() or self._has_action_files(folder))
+
+    @staticmethod
+    def _has_action_files(folder: Path) -> bool:
+        """True when the profile folder holds at least one ``actions/*.toml``."""
+        actions_dir = folder / ACTIONS_DIRNAME
+        return actions_dir.is_dir() and any(actions_dir.glob("*.toml"))
 
     # -- loading ------------------------------------------------------
     def load(self, name: str) -> ProfileDef:
@@ -116,8 +133,8 @@ class ProfileStore:
         else:
             warnings.append("profile.toml absent, valeurs par défaut utilisées")
 
-        default_mode = str(profile_data.get("default_mode", "desktop")).strip() or "desktop"
-        raw_modes = profile_data.get("modes", ["desktop"])
+        default_mode = str(profile_data.get("default_mode", "normal")).strip() or "normal"
+        raw_modes = profile_data.get("modes", ["normal"])
         modes: list[str] = []
         if isinstance(raw_modes, list):
             for mode in raw_modes:
@@ -125,33 +142,134 @@ class ProfileStore:
                     modes.append(mode.strip())
         if not modes:
             modes = [default_mode]
-            warnings.append("Aucun mode valide, mode 'desktop' utilisé")
+            warnings.append("Aucun mode valide, mode 'normal' utilisé")
         if default_mode not in modes:
             modes.insert(0, default_mode)
             warnings.append(f"Le mode par défaut '{default_mode}' a été ajouté à la liste")
 
         description = str(profile_data.get("description", "") or "")
 
+        option_definitions, option_errors = self._parse_mode_options(profile_data, modes)
+        errors.extend(option_errors)
+
+        actions, action_macros, fatal, action_errors, action_warnings = self._parse_actions(
+            folder,
+            modes=modes,
+            default_mode=default_mode,
+        )
+        errors.extend(action_errors)
+        warnings.extend(action_warnings)
+
+        mapping, mapping_errors, mapping_warnings = self._parse_mapping(folder)
+        warnings.extend(mapping_warnings)
+        errors.extend(mapping_errors)
+
+        root_macros, macro_errors = self._parse_macros(folder)
+        errors.extend(macro_errors)
+
+        macros: list[MacroDef] = []
+        seen_macros: set[str] = set()
+        for macro in [*root_macros, *action_macros]:
+            if macro.name in seen_macros:
+                errors.append(f"Macro dupliquée '{macro.name}' : bloc ignoré")
+                continue
+            seen_macros.add(macro.name)
+            macros.append(macro)
+
+        return ProfileDef(
+            name=name,
+            directory=name,
+            description=description,
+            default_mode=default_mode,
+            modes=tuple(modes),
+            mode_defs=option_definitions,
+            actions=tuple(actions),
+            macros=tuple(macros),
+            mapping=mapping,
+            errors=tuple(errors),
+            warnings=tuple(warnings),
+            fatal=fatal,
+        )
+
+    @staticmethod
+    def _parse_mode_options(
+        profile_data: dict[str, Any],
+        modes: list[str],
+    ) -> tuple[tuple[ModeDef, ...], list[str]]:
+        """Parse ``[mode_options.<mode>]`` tables declared in profile.toml."""
+        raw_options = profile_data.get("mode_options", {})
+        if not raw_options:
+            return (), []
+        if not isinstance(raw_options, dict):
+            return (), ["profile.toml : [mode_options] doit être une table de tables"]
+        errors: list[str] = []
+        definitions: list[ModeDef] = []
+        for mode_name, raw in raw_options.items():
+            if mode_name not in modes:
+                errors.append(
+                    f"mode_options '{mode_name}' ignoré : mode absent de la liste modes"
+                )
+                continue
+            definition, option_errors = parse_mode_options(str(mode_name), raw)
+            errors.extend(f"mode_options.{mode_name} : {message}" for message in option_errors)
+            definitions.append(definition)
+        return tuple(definitions), errors
+
+    @staticmethod
+    def _action_files(folder: Path) -> list[Path]:
+        """Action files in load order: ``actions/*.toml`` sorted by file name."""
+        files: list[Path] = []
+        actions_dir = folder / ACTIONS_DIRNAME
+        if actions_dir.is_dir():
+            files.extend(
+                sorted(actions_dir.glob("*.toml"), key=lambda path: path.name.lower())
+            )
+        return files
+
+    def _parse_actions(
+        self,
+        folder: Path,
+        *,
+        modes: list[str],
+        default_mode: str,
+    ) -> tuple[list[ActionDef], list[MacroDef], bool, list[str], list[str]]:
+        """Parse every action file, collecting errors instead of raising.
+
+        Files are independent: an unreadable file only disables its own blocks.
+        ``[[macro]]`` blocks found in any action file are collected too. The
+        profile is fatal when no action file exists or none is readable.
+        """
+        files = self._action_files(folder)
+        if not files:
+            return [], [], True, [
+                "Aucun fichier d'actions trouvé : dossier actions/*.toml requis"
+            ], []
+
         actions: list[ActionDef] = []
-        fatal = False
-        actions_path = folder / "actions.toml"
-        if not actions_path.exists():
-            errors.append("actions.toml est absent : aucune action ne sera exécutée")
-            fatal = True
-        else:
+        macros: list[MacroDef] = []
+        errors: list[str] = []
+        warnings: list[str] = []
+        seen: set[str] = set()
+        readable = 0
+        for path in files:
+            label = path.relative_to(folder).as_posix()
             try:
-                actions_data = _read_toml(actions_path)
+                actions_data = _read_toml(path)
             except (OSError, tomllib.TOMLDecodeError, ValueError) as exc:
-                errors.append(f"actions.toml illisible : {exc}")
-                fatal = True
-                actions_data = {}
+                errors.append(f"{label} illisible : {exc}")
+                continue
+            readable += 1
+            file_macros, file_macro_errors = self._parse_macro_blocks(
+                actions_data.get("macro", []),
+                label=label,
+            )
+            macros.extend(file_macros)
+            errors.extend(file_macro_errors)
             raw_actions = actions_data.get("action", [])
             if not isinstance(raw_actions, list):
-                errors.append("actions.toml doit contenir des blocs [[action]]")
-                fatal = True
-                raw_actions = []
+                errors.append(f"{label} doit contenir des blocs [[action]]")
+                continue
 
-            seen: set[str] = set()
             for index, raw_action in enumerate(raw_actions, start=1):
                 action, action_errors, action_warnings = self._parse_action(
                     raw_action,
@@ -161,32 +279,19 @@ class ProfileStore:
                 )
                 warnings.extend(action_warnings)
                 if action is None:
-                    errors.extend(action_errors)
+                    errors.extend(f"{label} : {message}" for message in action_errors)
                     continue
                 if action.name in seen:
-                    errors.append(f"Action dupliquée '{action.name}' (bloc {index}) ignorée")
+                    errors.append(
+                        f"Action dupliquée '{action.name}' ({label}, bloc {index}) ignorée"
+                    )
                     continue
                 seen.add(action.name)
                 actions.append(action)
                 errors.extend(f"{action.name} : {message}" for message in action_errors)
                 warnings.extend(f"{action.name} : {message}" for message in action_warnings)
 
-        mapping, mapping_errors, mapping_warnings = self._parse_mapping(folder)
-        warnings.extend(mapping_warnings)
-        errors.extend(mapping_errors)
-
-        return ProfileDef(
-            name=name,
-            directory=name,
-            description=description,
-            default_mode=default_mode,
-            modes=tuple(modes),
-            actions=tuple(actions),
-            mapping=mapping,
-            errors=tuple(errors),
-            warnings=tuple(warnings),
-            fatal=fatal,
-        )
+        return actions, macros, readable == 0, errors, warnings
 
     def _parse_action(
         self,
@@ -209,17 +314,24 @@ class ProfileStore:
         mode = str(raw_mode).strip() if raw_mode is not None else default_mode
         if not mode:
             mode = default_mode
+        # "all" (and "global") are aliases for the global mode "*".
+        if mode.lower() in ("all", "global"):
+            mode = GLOBAL_MODE
         if mode != GLOBAL_MODE and mode not in modes:
             modes.append(mode)
             warnings.append(f"Mode '{mode}' ajouté automatiquement à la liste des modes")
 
-        raw_button = str(raw_action.get("button", "")).strip()
-        if not raw_button:
-            return None, [f"Action '{name}' : champ 'button' obligatoire"], warnings
-        try:
-            source = normalize_input(raw_button)
-        except KeyError:
-            return None, [f"Action '{name}' : entrée inconnue '{raw_button}'"], warnings
+        # ``button`` is optional: an empty value keeps the action in the
+        # profile (visible in the UI) without binding it to a gamepad input.
+        raw_value = raw_action.get("button", "")
+        raw_button = "" if raw_value is None else str(raw_value).strip()
+        if raw_button:
+            try:
+                source = normalize_input(raw_button)
+            except KeyError:
+                return None, [f"Action '{name}' : entrée inconnue '{raw_button}'"], warnings
+        else:
+            source = ""
 
         raw_trigger = raw_action.get("trigger")
         trigger_text = str(raw_trigger).strip().lower() if raw_trigger is not None else ""
@@ -264,6 +376,93 @@ class ProfileStore:
             warnings=tuple(warnings),
         )
         return action, errors, warnings
+
+    def _parse_macros(self, folder: Path) -> tuple[list[MacroDef], list[str]]:
+        """Parse the optional root ``macros.toml`` (``[[macro]]`` blocks).
+
+        Macros may also live inside any ``actions/*.toml`` file: those are
+        parsed by :meth:`_parse_actions`. The file is optional: an absent file
+        simply means no macros from that location.
+        """
+        path = folder / "macros.toml"
+        if not path.exists():
+            return [], []
+        try:
+            data = _read_toml(path)
+        except (OSError, tomllib.TOMLDecodeError, ValueError) as exc:
+            return [], [f"macros.toml illisible : {exc}"]
+        return self._parse_macro_blocks(data.get("macro", []), label="macros.toml")
+
+    @staticmethod
+    def _parse_macro_blocks(
+        raw_macros: Any,
+        *,
+        label: str,
+    ) -> tuple[list[MacroDef], list[str]]:
+        """Parse ``[[macro]]`` blocks from one file, collecting errors.
+
+        ``raw_macros`` is the raw value of the file's ``macro`` key; an absent
+        key (empty list) is valid and yields no macro. Errors are prefixed with
+        the file ``label`` so users can locate the offending block.
+        """
+        if not raw_macros:
+            return [], []
+        if not isinstance(raw_macros, list):
+            return [], [f"{label} doit contenir des blocs [[macro]]"]
+
+        macros: list[MacroDef] = []
+        errors: list[str] = []
+        for index, raw_macro in enumerate(raw_macros, start=1):
+            macro, macro_errors = ProfileStore._parse_macro(raw_macro, index=index)
+            errors.extend(f"{label} : {message}" for message in macro_errors)
+            if macro is not None:
+                macros.append(macro)
+        return macros, errors
+
+    @staticmethod
+    def _parse_macro(raw_macro: Any, *, index: int) -> tuple[MacroDef | None, list[str]]:
+        errors: list[str] = []
+        if not isinstance(raw_macro, dict):
+            return None, [f"Bloc macro {index} invalide (table attendue)"]
+
+        name = str(raw_macro.get("name", "")).strip()
+        if not name:
+            return None, [f"Macro {index} sans nom"]
+        if not MACRO_NAME_RE.fullmatch(name):
+            return None, [
+                f"Macro '{name}' : nom invalide (1 à 32 caractères : lettres, chiffres, '-' ou '_')"
+            ]
+
+        label = str(raw_macro.get("label", "") or "")
+        enabled = raw_macro.get("enabled", True)
+        if not isinstance(enabled, bool):
+            errors.append(f"Macro '{name}' : 'enabled' doit être true ou false")
+            enabled = True
+
+        raw_commands = raw_macro.get("commands", [])
+        if not isinstance(raw_commands, list) or not raw_commands:
+            return None, [
+                *errors,
+                f"Macro '{name}' : 'commands' doit être une liste non vide",
+            ]
+        calls, command_errors = parse_commands(raw_commands)
+        errors.extend(f"Macro '{name}' : {message}" for message in command_errors)
+        for call in calls:
+            if call.name in ANALOG_COMMANDS:
+                errors.append(
+                    f"Macro '{name}' : la commande analogique '{call.name}' est interdite "
+                    "dans une macro"
+                )
+
+        macro = MacroDef(
+            name=name,
+            commands=tuple(calls),
+            raw_commands=tuple(str(item) for item in raw_commands),
+            label=label,
+            enabled=enabled,
+            errors=tuple(errors),
+        )
+        return macro, errors
 
     def _parse_mapping(
         self,
@@ -360,6 +559,7 @@ class ProfileStore:
             "default_mode": profile.default_mode,
             "modes": list(profile.modes),
             "action_count": len(profile.actions),
+            "macro_count": len(profile.macros),
             "error_count": len(profile.errors),
             "warning_count": len(profile.warnings),
             "active": active,

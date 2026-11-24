@@ -59,6 +59,10 @@ VOLUME_KEYS = {
 class DesktopInput(Protocol):
     def move_relative(self, dx: int, dy: int) -> None: ...
 
+    def move_absolute(self, x: int, y: int) -> None: ...
+
+    def screen_size(self) -> tuple[int, int]: ...
+
     def click(self, button: str, count: int, interval_ms: int) -> None: ...
 
     def press(self, button: str) -> None: ...
@@ -93,6 +97,19 @@ class PynputDesktop:
             return
         with self._lock:
             self._mouse.move(int(dx), int(dy))
+
+    def move_absolute(self, x: int, y: int) -> None:
+        with self._lock:
+            self._mouse.position = (int(x), int(y))
+
+    def screen_size(self) -> tuple[int, int]:
+        """Primary screen size in pixels (Windows GetSystemMetrics)."""
+        if sys.platform == "win32":
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            return int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+        return (0, 0)
 
     def click(self, button: str, count: int, interval_ms: int) -> None:
         from pynput.mouse import Button
@@ -172,8 +189,10 @@ class PynputDesktop:
 class FakeDesktop:
     """Recording backend used by tests and dry-run mode."""
 
-    def __init__(self) -> None:
+    def __init__(self, screen: tuple[int, int] = (1920, 1080)) -> None:
         self.moves: list[tuple[int, int]] = []
+        self.moves_absolute: list[tuple[int, int]] = []
+        self.screen = screen
         self.clicks: list[tuple[str, int]] = []
         self.pressed: list[str] = []
         self.released: list[str] = []
@@ -185,6 +204,12 @@ class FakeDesktop:
 
     def move_relative(self, dx: int, dy: int) -> None:
         self.moves.append((dx, dy))
+
+    def move_absolute(self, x: int, y: int) -> None:
+        self.moves_absolute.append((int(x), int(y)))
+
+    def screen_size(self) -> tuple[int, int]:
+        return self.screen
 
     def click(self, button: str, count: int, interval_ms: int) -> None:
         self.clicks.append((button, count))

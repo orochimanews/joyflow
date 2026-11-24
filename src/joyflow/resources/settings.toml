@@ -10,7 +10,30 @@ font_size = 15       # 13 to 20
 profile = "afirst"   # folder name inside data/
 joy_on_start = true
 
+[cursor]
+# Multiplier applied to the move() cursor speed of the active profile.
+# 1.0 keeps the profile value; the cursor stops immediately when the stick is released.
+speed = 1.0          # 0.25 to 4.0
+# Horizontal/vertical travel ratio: screens are wider than tall.
+# 1.0 = symmetric; 1.5 = the cursor moves 1.5x faster horizontally than vertically.
+x_ratio = 1.0        # 0.25 to 4.0
+
 [hotkeys]
 # Global shortcut to enable/disable Joy without the controller.
 # Empty string disables the global shortcut.
 toggle_joy = "<ctrl>+<alt>+j"
+
+[overlay]
+# Mode indicator square shown near the bottom-right corner (primary screen).
+enabled = true
+size = 20           # side in px (12 to 160)
+margin_x = 16       # px from the right screen edge
+margin_y = 64      # px from the bottom screen edge (sits above the taskbar)
+opacity = 100       # 20 to 100
+background = "#1dbf3b"    # gradient top (Xbox-style green)
+background_to = "#0a5a14" # gradient bottom (deep green)
+text_color = "#ffffff"
+
+[overlay.labels]
+# Custom text per mode; empty value keeps the first letter of the mode.
+# normal = "N"

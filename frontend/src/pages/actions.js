@@ -32,7 +32,7 @@ export function mount(root) {
     "button",
     { type: "button", class: "btn btn-secondary", onclick: openActionsFile },
     icon("edit", 16),
-    "Éditer actions.toml",
+    "Éditer main.toml",
   );
 
   page.append(
@@ -46,9 +46,9 @@ export function mount(root) {
     const profile = data ? data.profile : state.status ? state.status.profile : "";
     if (!profile) return;
     try {
-      await api.openProfileFile(profile, "actions.toml");
+      await api.openProfileFile(profile, "actions/main.toml");
     } catch (error) {
-      showToast(error.message || "Impossible d'ouvrir actions.toml.", "error");
+      showToast(error.message || "Impossible d'ouvrir main.toml.", "error");
     }
   }
 
@@ -143,6 +143,7 @@ export function mount(root) {
             onclick: () => setFilter(mode.name),
           },
           modeLabel(mode.name),
+          mode.behavior === "oneshot" ? h("span", { class: "chip-count", text: "oneshot" }) : null,
           h("span", { class: "chip-count", text: String(count) }),
         ),
       );
@@ -206,7 +207,9 @@ export function mount(root) {
             h(
               "div",
               { class: "action-input" },
-              h("span", { class: "input-tag", text: action.button }),
+              action.button
+                ? h("span", { class: "input-tag", text: action.button })
+                : h("span", { class: "input-tag unbound", text: "Non liée" }),
               h("span", { class: "badge", text: TRIGGER_LABELS[action.trigger] || action.trigger }),
               action.enabled ? null : h("span", { class: "badge badge-off", text: "désactivée" }),
             ),

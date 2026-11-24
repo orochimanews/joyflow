@@ -10,6 +10,10 @@
   protégés (anti-cheat) ignorent les entrées synthétiques.
 - **Pas de profils par application** ni de détection du jeu actif.
 - **Lecteur de manette unique** : une manette pilotée à la fois.
+- **Lecture manette** : `SDL_JOYSTICK_THREAD=1` est requis pour que RawInput
+  remonte l'état quand l'app n'a pas le focus ; le backend effectif (XInput,
+  RawInput, HIDAPI...) change l'ordre des axes/boutons bruts et est journalisé
+  à la connexion.
 - **Stats analogiques non comptées** : éviter 125 écritures SQLite/seconde.
 - **Rechargement manuel des profils** : aucune surveillance de fichiers.
 - **Commentaires de `settings.toml` perdus** à l'enregistrement UI.

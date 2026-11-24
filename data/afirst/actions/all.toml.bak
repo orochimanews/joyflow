@@ -1,0 +1,18 @@
+# Actions actives dans tous les modes (mode = "all").
+# Voir main.toml pour le détail des champs.
+
+# --- Sélecteur de mode ------------------------------------------------------
+# back arme la sélection : la prochaine flèche du pad active le mode associé.
+# Haut = nav, Bas = normal. Sans appui dans les 2 s, la sélection est annulée.
+
+[[action]]
+name = "mode_picker"
+label = "Choisir le mode (croix)"
+mode = "all"
+button = ""
+commands = ['mode_pick(up="nav", down="main")']
+
+
+
+
+

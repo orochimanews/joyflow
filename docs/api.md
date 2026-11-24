@@ -33,15 +33,19 @@ Documentation interactive : `/api/docs`.
 | GET | `/api/profile` | détail : modes, mapping, erreurs |
 | GET | `/api/actions` | actions du profil, commandes brutes, erreurs |
 | GET | `/api/commands` | catalogue des commandes + schéma des paramètres |
+| GET | `/api/macros` | macros du profil actif : `name`, `label`, `commands`, `errors` |
+| GET | `/api/overlay` | session du sélecteur de macros : `{open, profile, macros:[{name,label}]}` (introspection) |
+| POST | `/api/overlay/select` | `{name}` : choisit la macro, ferme le panneau et l'exécute (400 si fermé/inconnu) |
+| POST | `/api/overlay/cancel` | referme le sélecteur sans exécuter |
 | POST | `/api/profiles/{name}/open` | ouvre le dossier dans l'Explorateur |
-| POST | `/api/profiles/{name}/open-file` | `{path}` dans `profile.toml`, `actions.toml`, `gamepad.toml` |
+| POST | `/api/profiles/{name}/open-file` | `{path}` : tout `*.toml` du profil, y compris `actions/<fichier>.toml` |
 
 ## Paramètres, journal, système
 
 | Méthode | Route | Corps / réponse |
 |---|---|---|
 | GET | `/api/settings` | `{settings, paths, hotkey_status, load_error}` |
-| PUT | `/api/settings` | patch partiel `{ui?, app?, hotkeys?}` |
+| PUT | `/api/settings` | patch partiel `{ui?, app?, cursor?, hotkeys?}` |
 | GET | `/api/logs?limit=&level=` | `{events}` (tri décroissant) |
 | POST | `/api/system/open-data` | ouvre `data/` |
 | POST | `/api/system/open-file` | `{path}` limité à `data/` et extensions `.toml/.md/.json` |
@@ -49,7 +53,11 @@ Documentation interactive : `/api/docs`.
 `PUT /api/settings` fusionne récursivement : envoyer seulement
 `{"ui":{"theme":"light"}}` ne touche ni la police ni le profil actif. Champs
 `ui` : `theme` (`dark|light`), `font_size` (13..20). `app` : `profile`,
-`joy_on_start`. `hotkeys.toggle_joy` : chaîne pynput, vide = désactivé.
+`joy_on_start`. `cursor` : `speed` multiplicateur 0.25..4.0 (appliqué en direct
+à la vitesse des actions `move()`), `x_ratio` ratio horizontal/vertical
+0.25..4.0, défaut 1.0 (1.5 = 1,5× plus rapide en largeur, hauteur inchangée ;
+`move()` uniquement). `hotkeys.toggle_joy` : chaîne pynput,
+vide = désactivé.
 
 ## Erreurs
 

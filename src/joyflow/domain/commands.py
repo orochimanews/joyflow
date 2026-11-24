@@ -2,7 +2,7 @@
 
 Profile files store commands as readable strings::
 
-    commands = ['click(button="left")', 'sleep(ms=120)', 'mode(name="scroll")']
+    commands = ['click(button="left")', 'sleep(ms=120)', 'mode(name="grid")']
 
 The parser is deliberately strict: unknown commands, unknown parameters,
 wrong types and out-of-range values produce explicit errors. This keeps TOML
@@ -152,7 +152,7 @@ COMMANDS: dict[str, CommandSpec] = {
             _p("speed", "float", "Vitesse maximale en pixels/seconde.", 1150, minimum=100, maximum=6000),
             _p("curve", "float", "Exposant de la courbe (1 = linéaire, 2 = précis au centre).", 1.7, minimum=0.5, maximum=4.0),
             _p("deadzone", "float", "Zone morte radiale du stick.", 0.16, minimum=0.0, maximum=0.6),
-            _p("accel", "float", "Lissage de la vitesse (0 = instantané, 1 = très doux).", 0.08, minimum=0.0, maximum=1.0),
+            _p("accel", "float", "Lissage de la vitesse (0 = instantané, 1 = très doux). L'arrêt au relâchement du stick reste toujours instantané.", 0.08, minimum=0.0, maximum=1.0),
             _p("vertical_scale", "float", "Multiplicateur vertical.", 1.0, minimum=0.2, maximum=2.0),
             _p("invert_x", "bool", "Inverse l'axe horizontal.", False),
             _p("invert_y", "bool", "Inverse l'axe vertical.", False),
@@ -210,8 +210,32 @@ COMMANDS: dict[str, CommandSpec] = {
         name="mode",
         summary="Active un mode du profil courant.",
         category="control",
-        example='mode(name="scroll")',
+        example='mode(name="grid")',
         params=(_p("name", "str", "Nom du mode.", required=True),),
+    ),
+    "mode_pick": CommandSpec(
+        name="mode_pick",
+        summary="Arme la sélection de mode : la prochaine flèche du pad active le mode associé.",
+        category="control",
+        example='mode_pick(up="grid", down="normal")',
+        params=(
+            _p("up", "str", "Mode activé par la flèche haut (vide = annule).", ""),
+            _p("down", "str", "Mode activé par la flèche bas (vide = annule).", ""),
+            _p("left", "str", "Mode activé par la flèche gauche (vide = annule).", ""),
+            _p("right", "str", "Mode activé par la flèche droite (vide = annule).", ""),
+            _p("timeout", "int", "Délai d'attente du choix en ms (0 = illimité).", 2000, minimum=0, maximum=10000),
+        ),
+    ),
+    "grid": CommandSpec(
+        name="grid",
+        summary="Arme la grille 3x3 : la prochaine inclinaison du stick place le curseur au centre d'une case.",
+        category="control",
+        example="grid()",
+        params=(
+            _p("stick", "str", "Stick qui choisit la case.", "left", choices=("left", "right")),
+            _p("threshold", "float", "Inclinaison qui valide une case (0-1).", 0.5, minimum=0.05, maximum=1.0),
+            _p("timeout", "int", "Délai avant annulation automatique en ms (0 = illimité).", 2000, minimum=0, maximum=10000),
+        ),
     ),
     "joy": CommandSpec(
         name="joy",
@@ -264,6 +288,21 @@ COMMANDS: dict[str, CommandSpec] = {
         category="system",
         example='log(message="Profil test")',
         params=(_p("message", "str", "Message à journaliser.", required=True),),
+    ),
+    "macro": CommandSpec(
+        name="macro",
+        summary="Lance une macro stockée ou ouvre le sélecteur plein écran.",
+        category="macros",
+        example="macro()",
+        params=(
+            _p(
+                "name",
+                "str",
+                "Nom de la macro (macros.toml) à lancer directement. "
+                "Sans paramètre : ouvre le sélecteur de macros.",
+                None,
+            ),
+        ),
     ),
 }
 

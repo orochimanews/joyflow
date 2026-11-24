@@ -2,37 +2,15 @@
 setlocal
 cd /d "%~dp0"
 
-if not exist ".env" (
-  if exist ".env.example" copy ".env.example" ".env" >nul
+rem Single terminal: Vite runs in this console, then the Joyflow window opens.
+rem Closing the window stops Joyflow and Vite, and this console closes with them.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\dev.ps1"
+set "code=%errorlevel%"
+
+if not "%code%"=="0" (
+  echo.
+  echo [Joyflow] Echec du demarrage. Verifie les messages ci-dessus.
+  pause
 )
 
-if not exist ".venv" (
-  echo [Joyflow] Premier lancement : installation des dependances Python...
-  call uv sync
-  if errorlevel 1 goto fail
-)
-
-if not exist "frontend\node_modules" (
-  echo [Joyflow] Installation des dependances frontend...
-  pushd frontend
-  call pnpm install
-  if errorlevel 1 goto fail_frontend
-  popd
-)
-
-echo [Joyflow] Demarrage de Vite...
-start "Joyflow UI" /D "%~dp0frontend" cmd /c "pnpm dev"
-
-echo [Joyflow] Demarrage de l'application...
-uv run python -m joyflow --dev
-if errorlevel 1 goto fail
-
-exit /b 0
-
-:fail_frontend
-popd
-:fail
-echo.
-echo [Joyflow] Echec du demarrage. Verifie les messages ci-dessus.
-pause
-exit /b 1
+exit /b %code%

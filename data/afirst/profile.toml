@@ -1,5 +1,5 @@
 # Profil de contrôle Joyflow.
 # Le nom du profil est le nom du dossier ; ce fichier décrit les modes.
-description = "Souris au stick gauche, clics sur A/B/X, glisser-déposer sur Y."
-default_mode = "desktop"
-modes = ["desktop", "scroll", "media"]
+description = "Souris au stick gauche, clics sur A/B/X, glisser-déposer sur Y, grille 3x3 sur LB."
+default_mode = "main"
+modes = ["main", "nav"]

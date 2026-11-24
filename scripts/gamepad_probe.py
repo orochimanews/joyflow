@@ -10,6 +10,8 @@ import argparse
 import os
 import time
 
+from joyflow.inputs.gamepad import joystick_backend
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Joyflow gamepad diagnostic")
@@ -18,6 +20,7 @@ def main() -> None:
     args = parser.parse_args()
 
     os.environ.setdefault("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+    os.environ.setdefault("SDL_JOYSTICK_THREAD", "1")
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
@@ -31,7 +34,7 @@ def main() -> None:
 
     joystick = pygame.joystick.Joystick(args.index)
     joystick.init()
-    print(f"Manette : {joystick.get_name()}")
+    print(f"Manette : {joystick.get_name()} (backend {joystick_backend(joystick)})")
     print(f"Boutons : {joystick.get_numbuttons()} | Axes : {joystick.get_numaxes()} | Hats : {joystick.get_numhats()}")
     print(f"Ecoute pendant {args.seconds:.0f}s. Appuie sur les boutons, bouge les sticks.")
     print("Ctrl+C pour arreter.\n")

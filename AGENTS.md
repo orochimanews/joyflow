@@ -59,6 +59,7 @@ serveur uvicorn, le listener de raccourci global et l'UI.
 | Exécution des commandes | `src/joyflow/services/executor.py` |
 | Profils TOML | `src/joyflow/services/profile_store.py` |
 | État global / thread | `src/joyflow/services/controller_service.py` |
+| Carré de mode overlay | `src/joyflow/ui/overlay.py` |
 | API | `src/joyflow/api/` |
 | UI web | `frontend/src/` |
 | Profil par défaut | `src/joyflow/resources/profiles/afirst/` |
@@ -96,6 +97,6 @@ obèse.
 ## Limites connues
 
 Voir `docs/bugs.md`. Les plus importantes : validation matérielle uniquement
-sur Xbox One / SDL2, pas de tray ni d'overlay, `sleep` bloque seulement sa
-chaîne, les stats ne comptent pas les actions analogiques, les commentaires de
+sur Xbox One / SDL2, pas de tray, `sleep` bloque seulement sa chaîne, les stats
+ne comptent pas les actions analogiques, les commentaires de
 `settings.toml` sont perdus à l'enregistrement UI.

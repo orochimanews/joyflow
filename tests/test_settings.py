@@ -54,6 +54,37 @@ def test_empty_hotkey_is_allowed(tmp_path):
     assert store.get().hotkeys.toggle_joy == ""
 
 
+def test_cursor_speed_persists_and_validates(tmp_path):
+    store = SettingsStore(tmp_path / "settings.toml")
+    store.load()
+    assert store.get().cursor.speed == 1.0
+
+    updated = store.update({"cursor": {"speed": 1.8}})
+    assert updated.cursor.speed == 1.8
+    reloaded = SettingsStore(tmp_path / "settings.toml").load()
+    assert reloaded.cursor.speed == 1.8
+
+    with pytest.raises(ValidationError):
+        store.update({"cursor": {"speed": 10.0}})
+    assert store.get().cursor.speed == 1.8
+
+
+def test_cursor_x_ratio_persists_and_validates(tmp_path):
+    store = SettingsStore(tmp_path / "settings.toml")
+    store.load()
+    assert store.get().cursor.x_ratio == 1.0
+
+    updated = store.update({"cursor": {"x_ratio": 1.5}})
+    assert updated.cursor.x_ratio == 1.5
+    assert updated.cursor.speed == 1.0
+    reloaded = SettingsStore(tmp_path / "settings.toml").load()
+    assert reloaded.cursor.x_ratio == 1.5
+
+    with pytest.raises(ValidationError):
+        store.update({"cursor": {"x_ratio": 10.0}})
+    assert store.get().cursor.x_ratio == 1.5
+
+
 def test_invalid_toml_falls_back_to_defaults(tmp_path):
     path = tmp_path / "settings.toml"
     path.write_text("this is not toml = [", encoding="utf-8")

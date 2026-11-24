@@ -39,6 +39,13 @@ def test_smooth_velocity_instant_and_snapping():
     assert 0.0 < value < 1000.0
 
 
+def test_smooth_velocity_stops_immediately_on_release():
+    # Ice-rink guard: releasing the stick (target == 0) must stop the cursor
+    # right away, whatever the inertia or the previous speed.
+    assert smooth_velocity(1150.0, 0.0, 0.008, 0.08) == 0.0
+    assert smooth_velocity(1150.0, 0.0, 0.1, 0.5) == 0.0
+
+
 def test_accumulate_keeps_fraction_for_both_signs():
     step, residual = accumulate(0.0, 0.6)
     assert (step, residual) == (0, pytest.approx(0.6))

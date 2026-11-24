@@ -1,12 +1,13 @@
 # Commandes Joyflow
 
-Les commandes sont écrites dans `data/<profil>/actions.toml`, dans le tableau
+Les commandes sont écrites dans un fichier `*.toml` du sous-dossier
+`data/<profil>/actions/` (par exemple `main.toml`), dans le tableau
 `commands` d'une action. Une action peut enchaîner plusieurs commandes :
 
 ```toml
 [[action]]
 name = "double_click_drag"
-mode = "desktop"
+mode = "normal"
 button = "b"
 commands = [
   'click(button="left", count=2)',
@@ -14,6 +15,12 @@ commands = [
   "drag()",
 ]
 ```
+
+Le champ `button` est **facultatif** : laisse-le vide (`button = ""`) ou omets
+la clé pour garder une action sans liaison manette. Elle reste visible dans la
+page **Actions** (étiquette « Non liée ») mais n'est jamais déclenchée par la
+manette : utile pour préparer une action ou conserver une chaîne de commandes
+en attendant de lui choisir un bouton. `commands` reste obligatoire.
 
 ## Syntaxe
 
@@ -86,6 +93,14 @@ commands = ['move(speed=1600, curve=1.5)']
 commands = ['move(speed=450, curve=2.2, deadzone=0.2, accel=0.2)']
 ```
 
+Le réglage global `cursor.x_ratio` de `data/settings.toml` (page Paramètres,
+« Ratio largeur / hauteur ») multiplie lui aussi l'axe horizontal, en plus des
+paramètres ci-dessus : sur un écran plus large que haut, `x_ratio = 1.5` fait
+parcourir 1,5× plus de distance en largeur qu'en hauteur. Il ne s'applique
+qu'à `move()` : ni `scroll()`, ni la grille 3x3, ni les déplacements absolus ne
+sont modifiés. `vertical_scale` reste disponible pour ajuster la hauteur d'une
+action précise.
+
 ### `scroll`
 
 Commande **analogique** : fait défiler avec l'axe vertical du stick ou une
@@ -157,7 +172,161 @@ Active un mode déclaré dans `profile.toml`.
 |---|---|---|
 | `name` | chaîne **requise** | — |
 
-Exemple : `mode(name="scroll")`
+Exemple : `mode(name="grid")`
+
+### `mode_pick`
+
+Arme la **sélection de mode** : après l'appui qui déclenche la commande, la
+prochaine flèche du pad active le mode associé (one-shot). Chaque flèche non
+configurée (vide) et tout autre appui **annulent** la sélection — l'appui qui
+choisit (ou annule) est toujours consommé, il ne déclenche pas les actions du
+mode courant.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `up` | chaîne | `""` | Mode activé par la flèche haut (vide = annule) |
+| `down` | chaîne | `""` | Mode activé par la flèche bas (vide = annule) |
+| `left` | chaîne | `""` | Mode activé par la flèche gauche (vide = annule) |
+| `right` | chaîne | `""` | Mode activé par la flèche droite (vide = annule) |
+| `timeout` | entier 0..10000 | `2000` | Délai d'attente du choix en ms (0 = illimité) |
+
+Si deux flèches sont pressées en même temps, l'ordre haut → bas → gauche →
+droite départage. Les modes inconnus sont ignorés avec un avertissement dans
+le journal ; si aucune flèche ne pointe vers un mode existant, la chaîne
+échoue (comme un `mode()` inconnu). Une désactivation de Joy, un changement de
+profil ou un `mode()` explicite désarment la sélection.
+
+Exemple :
+
+```toml
+[[action]]
+name = "mode_menu"
+mode = "*"
+button = "back"
+commands = ['mode_pick(up="grid", down="normal")']
+```
+
+### `grid`
+
+Arme la **grille 3x3** sans changer de mode : le curseur va au centre de
+l'écran, puis la prochaine inclinaison franche du stick choisi place le
+curseur au centre de la case visée (la commande se désarme après le choix).
+Un rappui sur le bouton qui a armé la grille (ou n'importe quel autre appui
+frais), le délai d'expiration, la désactivation de Joy ou un changement de
+mode/profil **annulent** la sélection ; l'appui qui annule est consommé, il
+ne déclenche pas les actions du mode courant. Le mode doit rester incliné
+près du centre avant l'inclinaison de sélection (pas de choix instantané si
+le stick était déjà incliné à l'armement).
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `stick` | `left` ou `right` | `left` | Stick qui choisit la case |
+| `threshold` | nombre 0.05..1.0 | `0.5` | Inclinaison qui valide une case |
+| `timeout` | entier 0..10000 | `2000` | Délai d'annulation en ms (0 = illimité) |
+
+Exemple :
+
+```toml
+[[action]]
+name = "grid_pick"
+mode = "main"
+button = "lb"
+commands = ["grid()"]
+```
+
+## Macros
+Les macros sont des actions spéciales stockées dans des blocs `[[macro]]`.
+Elles peuvent vivre dans `macros.toml` à la racine du profil, **ou dans
+n'importe quel fichier `actions/*.toml`** (reconnues au bloc `[[macro]]`, même
+fichier que les actions). Chaque macro porte un nom et
+enchaîne une ou plusieurs commandes :
+
+```toml
+[[macro]]
+name = "capture"
+label = "Capture d'écran"
+commands = ['key(keys="win+shift+s")']
+
+[[macro]]
+name = "netflix"
+commands = ['open(target="https://netflix.com")', 'sleep(ms=800)', 'key(keys="f")']
+```
+
+Si une macro est définie deux fois (par exemple dans `macros.toml` et dans un
+fichier d'actions), la première trouvée gagne (`macros.toml` d'abord, puis les
+fichiers `actions/` par ordre alphabétique) et le doublon est signalé.
+
+| Clé | Valeurs | Défaut | Effet |
+|---|---|---|---|
+| `name` | chaîne, unique, requise | — | Identifiant utilisé par `macro(name=...)` |
+| `label` | chaîne | `name` | Texte affiché sur le bloc du sélecteur |
+| `commands` | liste **requise** | — | Chaîne de commandes, comme une action (pas de `move`/`scroll`) |
+| `enabled` | booléen | `true` | `false` : la macro est ignorée |
+
+Les erreurs (commande inconnue, doublon, liste vide) sont signalées dans la
+page **Actions** sans bloquer les autres macros.
+
+### `macro`
+
+Lance une macro stockée, ou ouvre le **sélecteur de macros**.
+
+| Paramètre | Type | Défaut |
+|---|---|---|
+| `name` | chaîne | — |
+
+- `macro()` : le curseur va au centre de l'écran et un écran plein d'affiche
+  au-dessus de tout, avec un bloc par macro (son nom). Cliquer un bloc referme
+  le sélecteur et déclenche la macro ; Échap ou un clic hors des blocs annule.
+  Pour viser, garde l'action `move` active dans le mode courant.
+- `macro(name="capture")` : déclenche directement la macro nommée, sans
+  sélecteur (échoue comme un `mode()` inconnu si le nom n'existe pas).
+
+Le sélecteur nécessite la fenêtre Joyflow : en mode `--headless` la commande
+journalise un avertissement et ne bloque jamais.
+
+Exemple :
+
+```toml
+[[action]]
+name = "macro_menu"
+mode = "*"
+button = "r3"
+commands = ["macro()"]
+```
+
+## Modes oneshot et grille
+
+`profile.toml` accepte une table `[mode_options.<mode>]` par mode déclaré :
+
+| Clé | Valeurs | Défaut | Effet |
+|---|---|---|---|
+| `behavior` | `toggle`, `oneshot` | `toggle` | `toggle` : rester dans le mode jusqu'à une nouvelle commande `mode()`. `oneshot` : le mode se referme dès qu'une nouvelle touche est pressée (rappuyer sur la touche du mode sort donc du mode). |
+| `grid` | `true`, `false` | `false` | Mode **grille 3x3** : à l'activation le curseur va au centre de l'écran, et une inclinaison du stick (voir `stick`) place le curseur au centre de l'une des 9 cases invisibles puis referme le mode. **Aucun clic n'est effectué** : la grille ne fait que déplacer le curseur. |
+| `stick` | `left`, `right` | `left` | Stick utilisé par la grille pour choisir une case : stick gauche (`left`, défaut) ou stick droit (`right`). |
+| `threshold` | nombre 0.1..0.95 | `0.5` | Inclinaison du stick qui valide une case. La direction est lue par composante (seuil/2 par axe) : les 8 directions extérieures correspondent aux 8 cases autour du centre. |
+
+```toml
+modes = ["normal", "grid"]
+
+[mode_options.grid]
+behavior = "oneshot"
+grid = true
+stick = "left"   # ou "right" pour utiliser le stick droit
+threshold = 0.5
+```
+
+La grille est un mode « curseur seul » : aucun clic n'est envoyé, ni à l'entrée,
+ni au choix de la case, ni à la sortie. Pour cliquer, on utilise les actions du
+mode `normal` une fois la grille refermée. Il est donc inutile de lier une
+commande `click()` à un bouton en `mode = "grid"` : en mode `oneshot`, l'appui
+referme déjà le mode. Le stick de sélection se choisit avec `stick = "left"`
+(défaut) ou `stick = "right"`.
+
+La case centrale est sélectionnée en activant simplement le mode (le curseur va
+au centre) puis en en ressortant. Après une entrée le stick doit revenir proche
+du centre avant de valider une case : une inclinaison maintenue pendant
+l'activation ne sélectionne jamais par accident. Un flick axial vise une case
+de bord (haut, bas, gauche, droite), un flick diagonal vise un coin.
 
 ### `joy`
 
@@ -217,7 +386,8 @@ Exemple : `log(message="Mode gaming actif")`
 
 Une action avec `trigger = "analog"` doit :
 
-- être liée à `left_stick`, `right_stick`, `lt` ou `rt` ;
+- être liée à `left_stick`, `right_stick`, `lt` ou `rt` (sans `button`, elle
+  reste valide mais n'est jamais déclenchée) ;
 - ne contenir que `move` et/ou `scroll` ;
 - ne pas contenir de `sleep`.
 

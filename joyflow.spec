@@ -16,6 +16,7 @@ hiddenimports = [
     "pynput.keyboard._win32",
     "pynput.mouse._win32",
     "pynput._util.win32",
+    "tkinter",
     "uvicorn.logging",
     "uvicorn.loops.auto",
     "uvicorn.protocols.http.auto",

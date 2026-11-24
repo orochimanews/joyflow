@@ -15,7 +15,10 @@
 ## 2. Ajouter un mode ou une action au profil par défaut
 
 1. Éditer `src/joyflow/resources/profiles/afirst/profile.toml` (modes).
-2. Ajouter les blocs `[[action]]` dans `actions.toml` avec `mode = "..."`.
+2. Ajouter les blocs `[[action]]` dans `actions/main.toml` ou un autre fichier
+   `actions/*.toml` avec `mode = "..."`. `button` est facultatif : vide ou
+   absent, l'action reste non liée (jamais déclenchée par la manette).
+   Pour une action valable dans tous les modes : `mode = "all"` (alias de `"*"`).
 3. Copier vers `data/afirst/` (le runtime lit `data/`, pas `resources/`).
 4. Recharger via l'UI ou relancer l'app.
 5. Vérifier : page Actions (aucune erreur), page Manette (bouton correct).

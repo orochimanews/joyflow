@@ -15,6 +15,7 @@ from joyflow.services.controller_service import ControllerService
 from joyflow.services.database import Database
 from joyflow.services.profile_store import ProfileStore
 from joyflow.services.settings_store import SettingsStore
+from joyflow.ui.overlay import ModeOverlay
 
 
 @dataclass
@@ -24,6 +25,7 @@ class AppContext:
     profiles: ProfileStore
     database: Database
     controller: ControllerService
+    overlay: ModeOverlay
     started_at: float = field(default_factory=time.time)
 
 
@@ -60,4 +62,5 @@ def build_context(
         profiles=profiles,
         database=database,
         controller=controller,
+        overlay=ModeOverlay(lambda: settings_store.get(), lambda: controller.status()),
     )

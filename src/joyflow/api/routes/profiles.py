@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -11,11 +11,19 @@ from joyflow.api.deps import get_context
 from joyflow.api.schemas import OpenFileRequest, ProfileCreateRequest
 from joyflow.domain.commands import command_catalog
 from joyflow.services.context import AppContext
-from joyflow.services.profile_store import ProfileError, validate_profile_name
+from joyflow.services.profile_store import ACTIONS_DIRNAME, ProfileError, validate_profile_name
 
 router = APIRouter(prefix="/api", tags=["profiles"])
 
-ALLOWED_FILES = {"profile.toml", "actions.toml", "gamepad.toml"}
+
+def _openable_file(path: str) -> bool:
+    """Accept ``*.toml`` at the profile root or inside the actions folder."""
+    if not path or "\\" in path:
+        return False
+    candidate = PurePosixPath(path)
+    if candidate.suffix != ".toml" or candidate.is_absolute() or ".." in candidate.parts:
+        return False
+    return str(candidate.parent) in {".", ACTIONS_DIRNAME}
 
 
 def _active_name(context: AppContext) -> str:
@@ -108,11 +116,12 @@ def actions(context: AppContext = Depends(get_context)) -> dict:
     counts: dict[str, int] = {}
     for item in actions:
         counts[item["mode"]] = counts.get(item["mode"], 0) + 1
+    behaviors = {definition.name: definition.behavior for definition in profile.mode_defs}
     return {
         "profile": profile.name,
         "description": profile.description,
         "modes": [
-            {"name": mode, "action_count": counts.get(mode, 0)}
+            {"name": mode, "action_count": counts.get(mode, 0), "behavior": behaviors.get(mode, "toggle")}
             for mode in profile.modes
         ],
         "actions": actions,
@@ -146,7 +155,7 @@ def open_profile_folder(name: str, context: AppContext = Depends(get_context)) -
 
 @router.post("/profiles/{name}/open-file")
 def open_profile_file(name: str, payload: OpenFileRequest, context: AppContext = Depends(get_context)) -> dict:
-    if payload.path not in ALLOWED_FILES:
+    if not _openable_file(payload.path):
         raise HTTPException(status_code=400, detail="Fichier non autorisé.")
     try:
         folder = context.profiles.open_folder(name)

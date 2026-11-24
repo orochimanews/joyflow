@@ -318,6 +318,14 @@
   overflow-wrap: anywhere;
 }
 
+.input-tag.unbound {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 500;
+}
+
 .action-commands {
   display: flex;
   flex-wrap: wrap;
