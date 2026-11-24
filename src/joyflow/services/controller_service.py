@@ -25,6 +25,7 @@ from joyflow.services.database import Database
 from joyflow.services.executor import RoutineExecutor
 from joyflow.services.hotkeys import GlobalHotkeyManager
 from joyflow.services.keyboard import KeyboardOptions, KeyboardOverlay
+from joyflow.services.keyboard_keys import load_keys
 from joyflow.services.overlay import MacroPicker
 from joyflow.services.profile_store import ProfileError, ProfileStore
 from joyflow.services.settings_store import SettingsStore
@@ -45,11 +46,13 @@ class ControllerService:
         desktop_factory: Callable[[], DesktopInput] | None = None,
         enable_global_hotkeys: bool = True,
         app_exit: AppExitManager | None = None,
+        keyboard_keys_path: Path | None = None,
     ) -> None:
         self._config = config
         self._settings_store = settings_store
         self._profiles = profile_store
         self._db = database
+        self._keyboard_keys_path = keyboard_keys_path
         self._gamepad_factory = gamepad_factory or PyGameGamepad
         self._desktop_factory = desktop_factory or PynputDesktop
         self._enable_global_hotkeys = enable_global_hotkeys
@@ -452,11 +455,26 @@ class ControllerService:
         ``off`` always succeeds, even when nothing was open; ``on``/``toggle``
         return False only when the panel cannot be shown (headless mode). The
         keyboard stays open until the user closes it: ✕ corner, or another
-        ``keyboard()`` call — pressing keys never dismisses it.
+        ``keyboard()`` call — pressing keys never dismisses it. The shortcut
+        keys (``data/keyboard.toml``) are re-read on every open.
         """
         if value == "off" or (value == "toggle" and self._keyboard.is_open):
             return self._hide_keyboard()
-        return self._open_keyboard(KeyboardOptions(layout=layout, scale=float(scale), position=position))
+        loaded = load_keys(self._keyboard_keys_path)
+        if loaded.errors:
+            self._record(
+                "warning",
+                "keyboard",
+                "Clavier virtuel : " + "; ".join(loaded.errors),
+            )
+        return self._open_keyboard(
+            KeyboardOptions(
+                layout=layout,
+                scale=float(scale),
+                position=position,
+                utility_keys=loaded.keys,
+            )
+        )
 
     def _open_keyboard(self, options: KeyboardOptions) -> bool:
         opened = self._keyboard.open(options, on_char=self._type_text)

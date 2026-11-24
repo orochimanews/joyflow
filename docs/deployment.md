@@ -6,14 +6,29 @@
 .\deploy.bat
 ```
 
-Étapes :
+Par défaut le build est **incrémental** : chaque étape est sautée si ses
+entrées sont plus anciennes que sa sortie (comparaison de dates via
+`scripts/uptodate.ps1`). Si rien n'a changé, le build complet prend ~2 s.
+
+```powershell
+.\deploy.bat       # incrémental : reconstruit seulement ce qui a changé
+.\deploy.bat full  # force tout : build frontend + PyInstaller avec cache nettoyé
+```
+
+Étapes (mode incrémental) :
 
 1. `uv sync` (dépendances Python)
-2. `pnpm install` si nécessaire + `pnpm build` (UI → `frontend/dist`)
-3. nettoyage de `build/` et `dist/`
-4. `pyinstaller --noconfirm joyflow.spec` → `dist/Joyflow.exe`
+2. `pnpm install` si nécessaire
+3. `pnpm build` (UI → `frontend/dist`) si `frontend/src` a changé
+4. `pyinstaller --noconfirm joyflow.spec` → `dist/Joyflow.exe` si `src/`,
+   `assets/`, `frontend/dist` ou le spec ont changé (le cache `build/` est
+   conservé, ce qui accélère la ré-analyse)
 5. copie de l'exe à la racine : `Joyflow.exe`
 6. création du raccourci racine `Joyflow.lnk` (PowerShell/WScript)
+
+Le mode `full` reproduit l'ancien comportement : build frontend forcé,
+suppression de `build/` et `dist/`, puis `pyinstaller --clean`. À utiliser si
+un build incrémental donne un exe suspect.
 
 L'exe est **one-file** : il embarque Python, l'UI compilée, les ressources
 par défaut et l'icône. Au premier lancement, il utilise `<racine>/data` (donc

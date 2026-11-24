@@ -73,6 +73,10 @@ class DesktopInput(Protocol):
 
     def hotkey(self, keys: str) -> None: ...
 
+    def key_down(self, key: str) -> None: ...
+
+    def key_up(self, key: str) -> None: ...
+
     def type_text(self, text: str) -> None: ...
 
     def media_key(self, key: str) -> None: ...
@@ -165,6 +169,14 @@ class PynputDesktop:
             for key in reversed(resolved):
                 self._keyboard.release(key)
 
+    def key_down(self, key: str) -> None:
+        with self._lock:
+            self._keyboard.press(self._resolve_key(key))
+
+    def key_up(self, key: str) -> None:
+        with self._lock:
+            self._keyboard.release(self._resolve_key(key))
+
     def type_text(self, text: str) -> None:
         with self._lock:
             self._keyboard.type(text)
@@ -248,6 +260,8 @@ class FakeDesktop:
         self.released: list[str] = []
         self.scrolls: list[int] = []
         self.hotkeys: list[str] = []
+        self.keys_down: list[str] = []
+        self.keys_up: list[str] = []
         self.texts: list[str] = []
         self.media: list[str] = []
         self.opened: list[str] = []
@@ -276,6 +290,12 @@ class FakeDesktop:
 
     def hotkey(self, keys: str) -> None:
         self.hotkeys.append(keys)
+
+    def key_down(self, key: str) -> None:
+        self.keys_down.append(key)
+
+    def key_up(self, key: str) -> None:
+        self.keys_up.append(key)
 
     def type_text(self, text: str) -> None:
         self.texts.append(text)

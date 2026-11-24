@@ -171,6 +171,18 @@ COMMANDS: dict[str, CommandSpec] = {
             _p("invert", "bool", "Inverse le sens de défilement.", False),
         ),
     ),
+    "stick_arrows": CommandSpec(
+        name="stick_arrows",
+        summary="Répète les flèches gauche/droite avec l'axe horizontal d'un stick (commande analogique).",
+        category="keyboard",
+        example='stick_arrows(deadzone=0.2, rate=6)',
+        analog=True,
+        params=(
+            _p("rate", "float", "Pressions de flèche par seconde à pleine inclinaison.", 6.0, minimum=1.0, maximum=60.0),
+            _p("deadzone", "float", "Zone morte radiale du stick.", 0.18, minimum=0.0, maximum=0.6),
+            _p("invert", "bool", "Inverse gauche et droite.", False),
+        ),
+    ),
     "scroll_steps": CommandSpec(
         name="scroll_steps",
         summary="Fait défiler d'un nombre fixe de crans.",

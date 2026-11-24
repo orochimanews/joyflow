@@ -292,6 +292,92 @@ def test_analog_reset_clears_residuals(setup):
     assert desktop.scrolls == [1]
 
 
+def test_stick_arrows_taps_immediately(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    assert desktop.keys_down == ["right"]
+    assert desktop.keys_up == ["right"]
+
+
+def test_stick_arrows_repeats_while_held(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    for _ in range(3):
+        executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    assert desktop.keys_down == ["right", "right", "right"]
+    assert desktop.keys_up == ["right", "right", "right"]
+
+
+def test_stick_arrows_scales_rate_with_inclination(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    executor.analog(arrows_action, 0.5, 0.0, 0.1)  # rate * 0.5 * dt = 0.5 -> no tap yet
+    assert len(desktop.keys_down) == 1
+
+
+def test_stick_arrows_flips_direction(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    executor.analog(arrows_action, -1.0, 0.0, 0.1)
+    assert desktop.keys_down == ["right", "left"]
+
+
+def test_stick_arrows_inverts(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10, invert=true)', name="nav")
+    executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    assert desktop.keys_down == ["left"]
+
+
+def test_stick_arrows_ignores_vertical(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    executor.analog(arrows_action, 0.0, -1.0, 0.1)
+    assert desktop.keys_down == []
+
+
+def test_scroll_ignores_horizontal_axis(setup):
+    executor, desktop, _, _ = setup
+    scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="nav")
+    executor.analog(scroll_action, 1.0, 0.0, 0.1)
+    assert desktop.keys_down == []
+    assert desktop.scrolls == []
+
+
+def test_scroll_and_stick_arrows_share_the_stick(setup):
+    executor, desktop, _, _ = setup
+    scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="nav")
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav_arrows")
+    for _ in range(4):
+        executor.analog(scroll_action, 0.0, -0.25, 0.1)
+        executor.analog(arrows_action, 1.0, -0.25, 0.1)
+    assert desktop.scrolls == [1]
+    # Immediate tap + repeats while held, even with a diagonal vector.
+    assert len(desktop.keys_down) >= 3
+    assert set(desktop.keys_down) == {"right"}
+
+
+def test_analog_reset_forgets_arrow_direction(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    executor.reset_analog()
+    assert executor._analog == {}  # noqa: SLF001 - unit test of internals
+
+
+def test_release_all_releases_stuck_arrow(setup):
+    executor, desktop, _, _ = setup
+    arrows_action = action('stick_arrows(deadzone=0.0, rate=10)', name="nav")
+    executor.analog(arrows_action, 1.0, 0.0, 0.1)
+    # Simulate a tap whose release failed: the safety net must let it go.
+    executor._analog["nav"].arrows_down = "right"  # noqa: SLF001 - unit test
+    executor.release_all()
+    assert desktop.keys_up == ["right", "right"]  # noqa: SLF001
+
+
 def test_stop_is_idempotent(setup):
     executor, _, _, _ = setup
     executor.stop()

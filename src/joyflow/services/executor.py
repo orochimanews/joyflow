@@ -26,6 +26,11 @@ LOGGER = logging.getLogger("joyflow.executor")
 
 MAX_QUEUE_SIZE = 256
 
+# Analog arrow thresholds (fraction of the stick range after the radial
+# deadzone): hysteresis avoids flickering between the press and release states.
+HAXIS_PRESS = 0.5
+HAXIS_RELEASE = 0.35
+
 
 class ControlApi(Protocol):
     def set_mode(self, name: str) -> bool: ...
@@ -58,6 +63,9 @@ class _AnalogState:
     residual_x: float = 0.0
     residual_y: float = 0.0
     scroll_residual: float = 0.0
+    arrows_dir: str = ""  # hysteresis direction: "", "left" or "right"
+    arrows_residual: float = 0.0
+    arrows_down: str = ""  # key currently down, for the release safety net
 
 
 class RoutineExecutor:
@@ -143,11 +151,14 @@ class RoutineExecutor:
                         self._apply_move(call, state, x, y, dt)
                     elif call.name == "scroll":
                         self._apply_scroll(call, state, x, y, dt)
+                    elif call.name == "stick_arrows":
+                        self._apply_stick_arrows(call, state, x, y, dt)
                 except Exception:  # noqa: BLE001
                     LOGGER.exception("Analog command failed for action %s", action.name)
 
     def reset_analog(self) -> None:
         with self._lock:
+            self._release_hkeys()
             self._analog.clear()
 
     # -- engine mode hooks --------------------------------------------
@@ -191,6 +202,7 @@ class RoutineExecutor:
                 except Exception:  # noqa: BLE001
                     LOGGER.exception("Unable to release mouse button %s", button)
             self._pressed_buttons.clear()
+            self._release_hkeys()
             self._analog.clear()
 
     # -- worker -------------------------------------------------------
@@ -374,6 +386,69 @@ class RoutineExecutor:
         steps, state.scroll_residual = accumulate(state.scroll_residual, rate * dt)
         if steps:
             self._desktop.scroll(steps)
+
+    def _apply_stick_arrows(
+        self,
+        call: CommandCall,
+        state: _AnalogState,
+        raw_x: float,
+        raw_y: float,
+        dt: float,
+    ) -> None:
+        """Repeat arrow taps from the stick's horizontal axis.
+
+        Windows never auto-repeats injected keys, so the repeat is done here:
+        the arrow is tapped ``rate`` times per second at full deflection,
+        scaled by the stick inclination. A first tap fires immediately for a
+        snappy response, then hysteresis (press 0.5 / release 0.35) holds the
+        direction without flickering.
+        """
+        deadzone = float(call.get("deadzone", 0.18))
+        x, _ = radial_deadzone(raw_x, raw_y, deadzone)
+        if call.get("invert", False):
+            x = -x
+
+        if state.arrows_dir:
+            flipped = (state.arrows_dir == "left" and x > 0.0) or (state.arrows_dir == "right" and x < 0.0)
+            if flipped or abs(x) < HAXIS_RELEASE:
+                state.arrows_dir = ""
+                state.arrows_residual = 0.0
+        if not state.arrows_dir and abs(x) >= HAXIS_PRESS:
+            state.arrows_dir = "left" if x < 0.0 else "right"
+            state.arrows_residual = 0.0
+            self._tap_arrow(state, state.arrows_dir)
+            return
+        if state.arrows_dir:
+            rate = float(call.get("rate", 6.0))
+            taps, state.arrows_residual = accumulate(state.arrows_residual, rate * abs(x) * dt)
+            for _ in range(taps):
+                self._tap_arrow(state, state.arrows_dir)
+
+    def _tap_arrow(self, state: _AnalogState, key: str) -> None:
+        """Press and release an arrow once (a distinct key event for apps)."""
+        try:
+            self._desktop.key_down(key)
+            state.arrows_down = key
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to press arrow key %s", key)
+            return
+        try:
+            self._desktop.key_up(key)
+            state.arrows_down = ""
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to release arrow key %s", key)
+
+    def _release_hkeys(self) -> None:
+        """Safety net: release a stuck arrow key and forget arrow directions."""
+        for state in self._analog.values():
+            if state.arrows_down:
+                try:
+                    self._desktop.key_up(state.arrows_down)
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("Unable to release arrow key %s", state.arrows_down)
+                state.arrows_down = ""
+            state.arrows_dir = ""
+            state.arrows_residual = 0.0
 
     # -- helpers ------------------------------------------------------
     def _emit(self, level: str, category: str, message: str) -> None:

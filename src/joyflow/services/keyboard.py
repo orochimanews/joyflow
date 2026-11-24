@@ -23,6 +23,8 @@ from typing import Any, Protocol
 from joyflow.ui.keyboard_overlay import (
     KEYBOARD_LAYOUTS,
     KEYBOARD_POSITIONS,
+    MAX_KEY_LABEL,
+    MAX_UTILITY_KEYS,
     clamp_scale,
 )
 
@@ -33,15 +35,20 @@ OverlayFactory = Callable[["KeyboardRequest"], Any]
 
 @dataclass(frozen=True)
 class KeyboardOptions:
-    """Look and placement of the panel, chosen by the ``keyboard()`` command.
+    """Look, placement and shortcut keys, chosen for the ``keyboard()`` command.
 
     Unknown values fall back to the defaults: the parser already enforces the
-    choices, this only protects direct callers.
+    choices, this only protects direct callers. ``utility_keys`` are the
+    ``(label, action)`` pairs of the shortcut block loaded from
+    data/keyboard.toml (action already ``hotkey:``-prefixed or literal text);
+    they take part in the equality check, so editing the file rebuilds an
+    open panel on the next command.
     """
 
     layout: str = "azerty"
     scale: float = 1.0
     position: str = "center"
+    utility_keys: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if self.layout not in KEYBOARD_LAYOUTS:
@@ -49,6 +56,18 @@ class KeyboardOptions:
         if self.position not in KEYBOARD_POSITIONS:
             object.__setattr__(self, "position", "center")
         object.__setattr__(self, "scale", clamp_scale(self.scale))
+        object.__setattr__(self, "utility_keys", self._clean_keys())
+
+    def _clean_keys(self) -> tuple[tuple[str, str], ...]:
+        """Coerce ``utility_keys`` into safe ``(label, action)`` pairs."""
+        cleaned: list[tuple[str, str]] = []
+        for entry in tuple(self.utility_keys)[:MAX_UTILITY_KEYS]:
+            try:
+                label, action = entry
+            except (TypeError, ValueError):
+                continue  # malformed entries are skipped, never fatal
+            cleaned.append((str(label).strip()[:MAX_KEY_LABEL], str(action)))
+        return tuple(cleaned)
 
 
 @dataclass(frozen=True)
@@ -186,6 +205,7 @@ class KeyboardOverlay:
             request.options.layout,
             scale=request.options.scale,
             position=request.options.position,
+            utility_keys=request.options.utility_keys,
             on_char=request.on_char,
             on_close=request.on_close,
         )

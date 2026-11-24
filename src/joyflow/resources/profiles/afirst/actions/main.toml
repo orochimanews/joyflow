@@ -27,6 +27,14 @@ trigger = "analog"
 commands = ['scroll(amount=8, curve=1.8, deadzone=0.2)']
 
 [[action]]
+name = "normal_arrows"
+label = "Flèches gauche/droite avec le stick droit"
+mode = "normal"
+button = "right_stick"
+trigger = "analog"
+commands = ['stick_arrows(deadzone=0.2)']
+
+[[action]]
 name = "click_left"
 mode = "normal"
 button = "a"

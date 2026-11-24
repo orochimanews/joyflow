@@ -6,6 +6,11 @@ The window is styled with ``WS_EX_NOACTIVATE`` so clicking it never steals
 the focus: the caret stays in the window being typed into and the synthesized
 keystrokes land there.
 
+Besides the letters, the shortcut block at the bottom (Copier, Coller...) is
+fully defined by ``data/keyboard.toml`` (loaded by
+``services/keyboard_keys.py``) and passed as ``utility_keys``; it wraps onto
+as many rows as needed and may even be emptied.
+
 Unlike the macro picker the keyboard stays open until the user closes it
 (✕ corner) or hides it with another ``keyboard()`` command — pressing a key
 never dismisses it. Options (layout, scale, position) are chosen by the
@@ -57,23 +62,12 @@ _SPECIAL_CHARS = {"space": " ", "backspace": "\b", "enter": "\n"}
 # run in order ("hotkey:home,shift+end").
 HOTKEY_PREFIX = "hotkey:"
 
-# Bottom utility row (exactly _COLS keys, drawn on the regular grid): pairs of
-# (label, action) where an action is a hotkey sequence or a literal character.
-_UTILITY_ROW: tuple[tuple[str, str], ...] = (
-    ("Copier", HOTKEY_PREFIX + "ctrl+c"),
-    ("Couper", HOTKEY_PREFIX + "ctrl+x"),
-    ("Coller", HOTKEY_PREFIX + "ctrl+v"),
-    ("Ligne", HOTKEY_PREFIX + "home,shift+end"),
-    ("Annuler", HOTKEY_PREFIX + "ctrl+z"),
-    ("Tab", HOTKEY_PREFIX + "tab"),
-    ("Début", HOTKEY_PREFIX + "home"),
-    ("Fin", HOTKEY_PREFIX + "end"),
-    ("Échap", HOTKEY_PREFIX + "esc"),
-    ("Alt+Tab", HOTKEY_PREFIX + "alt+tab"),
-)
-
-# Row index of the utility keys, between the letters and the special keys.
+# Row index where the utility block starts, between the letters and the
+# special keys. The whole block comes from data/keyboard.toml; sane caps keep
+# the panel on screen: at most two spare rows of short labels.
 _UTILITY_ROW_INDEX = 4
+MAX_UTILITY_KEYS = 20
+MAX_KEY_LABEL = 12
 
 _POLL_MS = 40
 
@@ -123,9 +117,9 @@ def keyboard_rows(layout: str) -> tuple[tuple[tuple[str, str], ...], ...]:
     return rows
 
 
-def utility_keys() -> tuple[tuple[str, str], ...]:
-    """The utility hotkey row as ``(label, action)`` — exactly _COLS keys."""
-    return _UTILITY_ROW
+def utility_row_count(utility_count: int = 0) -> int:
+    """Rows taken by the utility block (_COLS keys per row, 0 when empty)."""
+    return math.ceil(max(0, int(utility_count)) / _COLS)
 
 
 def clamp_scale(scale: float) -> float:
@@ -139,11 +133,15 @@ def clamp_scale(scale: float) -> float:
     return max(_MIN_SCALE, min(_MAX_SCALE, value))
 
 
-def panel_size(layout: str, scale: float = 1.0) -> tuple[int, int]:
-    """Window size ``(width, height)`` for a layout at the given scale."""
+def panel_size(layout: str, scale: float = 1.0, utility_count: int = 0) -> tuple[int, int]:
+    """Window size ``(width, height)`` for a layout at the given scale.
+
+    ``utility_count`` is the number of shortcut keys loaded from
+    ``data/keyboard.toml``: each full row of _COLS keys adds one key-height.
+    """
     keyboard_rows(layout)  # validate the layout early
     s = clamp_scale(scale)
-    rows = 6  # digits, three letter rows, utility hotkeys, specials
+    rows = 4 + utility_row_count(utility_count) + 1  # letters, utility, specials
     width = 2 * _PAD * s + _COLS * _KEY_W * s + (_COLS - 1) * _GAP * s
     height = _TITLE_H * s + rows * _KEY_H * s + (rows - 1) * _GAP * s + _PAD * s
     return round(width), round(height)
@@ -157,10 +155,13 @@ def key_rect(row: int, col: int, scale: float = 1.0) -> tuple[int, int, int, int
     return round(x0), round(y0), round(x0 + _KEY_W * s), round(y0 + _KEY_H * s)
 
 
-def special_rects(width: int, scale: float = 1.0) -> dict[str, tuple[int, int, int, int]]:
+def special_rects(
+    width: int, scale: float = 1.0, utility_count: int = 0
+) -> dict[str, tuple[int, int, int, int]]:
     """Rectangles of the bottom row: shift, space (fills), backspace, enter."""
     s = clamp_scale(scale)
-    y0 = _TITLE_H * s + 5 * (_KEY_H * s + _GAP * s)
+    utility_rows = utility_row_count(utility_count)
+    y0 = _TITLE_H * s + (4 + utility_rows) * (_KEY_H * s + _GAP * s)
     inner = width - 2 * _PAD * s
     fixed = sum(w * s for w in _SPECIAL_W.values())
     space_w = max(20.0, inner - fixed - 3 * _GAP * s)
@@ -209,20 +210,26 @@ def _in_rect(px: float, py: float, rect: tuple[int, int, int, int]) -> bool:
 
 
 def hit_target(
-    px: float, py: float, layout: str, scale: float = 1.0
+    px: float, py: float, layout: str, scale: float = 1.0, utility_count: int = 0
 ) -> tuple[str, ...] | None:
-    """Element under ``(px, py)``: ``("key", r, c)``, ``("special", name)``,
-    ``("close",)`` or ``None``."""
-    width, _ = panel_size(layout, scale)
+    """Element under ``(px, py)``: ``("key", r, c)``, ``("utility", index)``,
+    ``("special", name)``, ``("close",)`` or ``None``.
+
+    The utility index is the position in the ``utility_keys`` tuple given to
+    the panel, wrapped onto as many grid rows as needed.
+    """
+    width, _ = panel_size(layout, scale, utility_count)
     if _in_rect(px, py, close_rect(width, scale)):
         return ("close",)
     for row in range(4):
         for col in range(_COLS):
             if _in_rect(px, py, key_rect(row, col, scale)):
                 return ("key", row, col)
-    for col in range(len(_UTILITY_ROW)):
-        if _in_rect(px, py, key_rect(_UTILITY_ROW_INDEX, col, scale)):
-            return ("utility", col)
+    for flat in range(max(0, utility_count)):
+        row = _UTILITY_ROW_INDEX + flat // _COLS
+        col = flat % _COLS
+        if _in_rect(px, py, key_rect(row, col, scale)):
+            return ("utility", flat)
     for name, rect in special_rects(width, scale).items():
         if _in_rect(px, py, rect):
             return ("special", name)
@@ -245,6 +252,7 @@ class KeyboardPanel:
         *,
         scale: float = 1.0,
         position: str = "center",
+        utility_keys: tuple[tuple[str, str], ...] = (),
         on_char: Callable[[str], None],
         on_close: Callable[[], None],
         opacity: float = _OPACITY,
@@ -253,6 +261,11 @@ class KeyboardPanel:
         self._layout = layout
         self._scale = clamp_scale(scale)
         self._position = position if position in KEYBOARD_POSITIONS else "center"
+        self._utility_keys = tuple(
+            (str(label).strip()[:MAX_KEY_LABEL], str(action))
+            for label, action in tuple(utility_keys)[:MAX_UTILITY_KEYS]
+        )
+        self._utility_count = len(self._utility_keys)
         self._on_char = on_char
         self._on_close = on_close
         self._opacity = opacity
@@ -345,7 +358,7 @@ class KeyboardPanel:
             pass
 
     def _show(self) -> None:
-        width, height = panel_size(self._layout, self._scale)
+        width, height = panel_size(self._layout, self._scale, self._utility_count)
         screen_w = self._root.winfo_screenwidth()
         screen_h = self._root.winfo_screenheight()
         x, y = panel_origin(width, height, screen_w, screen_h, self._position)
@@ -430,7 +443,7 @@ class KeyboardPanel:
     def _draw(self, width: int) -> None:
         canvas = self._canvas
         canvas.delete("all")
-        _, height = panel_size(self._layout, self._scale)
+        _, height = panel_size(self._layout, self._scale, self._utility_count)
         s = self._scale
         # Accent frame so the panel reads as an overlay even over dark windows.
         canvas.create_rectangle(0, 0, width, height, fill=_BG, outline=_ACCENT, width=2)
@@ -449,9 +462,13 @@ class KeyboardPanel:
         for row in range(4):
             for col in range(_COLS):
                 self._paint_key(row, col, hover=False)
-        for col in range(len(_UTILITY_ROW)):
-            self._paint_utility(col, hover=False)
-        for name in special_rects(panel_size(self._layout, self._scale)[0], self._scale):
+        for flat in range(len(self._utility_keys)):
+            self._paint_utility(flat, hover=False)
+        for name in special_rects(
+            panel_size(self._layout, self._scale, self._utility_count)[0],
+            self._scale,
+            self._utility_count,
+        ):
             self._paint_special(name, hover=False)
 
     def _paint_close(self, *, hover: bool) -> None:
@@ -459,7 +476,7 @@ class KeyboardPanel:
         canvas = self._canvas
         tag = "close"
         canvas.delete(tag)
-        width, _ = panel_size(self._layout, self._scale)
+        width, _ = panel_size(self._layout, self._scale, self._utility_count)
         x0, y0, x1, y1 = close_rect(width, self._scale)
         canvas.create_rectangle(
             x0, y0, x1, y1,
@@ -476,12 +493,14 @@ class KeyboardPanel:
             tags=(tag,),
         )
 
-    def _paint_utility(self, col: int, *, hover: bool) -> None:
-        """A utility hotkey key (Copier, Coller, Ligne...), label centered."""
+    def _paint_utility(self, flat: int, *, hover: bool) -> None:
+        """A utility hotkey key (Copier, Coller, Sél. tout...), label centered."""
         canvas = self._canvas
-        tag = f"utility{col}"
+        tag = f"utility{flat}"
         canvas.delete(tag)
-        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX, col, self._scale)
+        x0, y0, x1, y1 = key_rect(
+            _UTILITY_ROW_INDEX + flat // _COLS, flat % _COLS, self._scale
+        )
         canvas.create_rectangle(
             x0, y0, x1, y1,
             fill=_BLOCK_HOVER if hover else _BLOCK,
@@ -491,7 +510,7 @@ class KeyboardPanel:
         canvas.create_text(
             (x0 + x1) / 2,
             (y0 + y1) / 2,
-            text=_UTILITY_ROW[col][0],
+            text=self._utility_keys[flat][0],
             fill=_TEXT,
             font=("Segoe UI", max(8, round(10 * self._scale))),
             tags=(tag,),
@@ -522,7 +541,11 @@ class KeyboardPanel:
         canvas = self._canvas
         tag = f"special-{name}"
         canvas.delete(tag)
-        x0, y0, x1, y1 = special_rects(panel_size(self._layout, self._scale)[0], self._scale)[name]
+        x0, y0, x1, y1 = special_rects(
+            panel_size(self._layout, self._scale, self._utility_count)[0],
+            self._scale,
+            self._utility_count,
+        )[name]
         armed = name == "shift" and self._shift
         canvas.create_rectangle(
             x0, y0, x1, y1,
@@ -550,7 +573,9 @@ class KeyboardPanel:
         canvas.bind("<Leave>", lambda event: self._set_hover(None))
 
     def _on_click(self, event) -> None:  # noqa: ANN001 - Tk event
-        target = hit_target(event.x, event.y, self._layout, self._scale)
+        target = hit_target(
+            event.x, event.y, self._layout, self._scale, self._utility_count
+        )
         if target is None:
             return
         if target[0] == "close":
@@ -563,7 +588,7 @@ class KeyboardPanel:
             self._emit(char)
         elif target[0] == "utility":
             self._consume_shift()
-            self._emit(_UTILITY_ROW[target[1]][1])
+            self._emit(self._utility_keys[target[1]][1])
         else:
             name = target[1]
             if name == "shift":
@@ -573,7 +598,9 @@ class KeyboardPanel:
                 self._emit(_SPECIAL_CHARS[name])
 
     def _on_motion(self, event) -> None:  # noqa: ANN001 - Tk event
-        target = hit_target(event.x, event.y, self._layout, self._scale)
+        target = hit_target(
+            event.x, event.y, self._layout, self._scale, self._utility_count
+        )
         self._set_hover(target)
         self._canvas.config(cursor="hand2" if target is not None else "")
 
@@ -654,6 +681,8 @@ __all__ = [
     "HOTKEY_PREFIX",
     "KEYBOARD_LAYOUTS",
     "KEYBOARD_POSITIONS",
+    "MAX_KEY_LABEL",
+    "MAX_UTILITY_KEYS",
     "KeyboardPanel",
     "clamp_scale",
     "close_rect",
@@ -663,5 +692,5 @@ __all__ = [
     "panel_origin",
     "panel_size",
     "special_rects",
-    "utility_keys",
+    "utility_row_count",
 ]

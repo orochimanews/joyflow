@@ -12,9 +12,12 @@ from joyflow.services.keyboard import (
     KeyboardOverlay,
     KeyboardRequest,
 )
+from joyflow.services.keyboard_keys import DEFAULT_KEYS
 from joyflow.ui.keyboard_overlay import (
     HOTKEY_PREFIX,
     KEYBOARD_LAYOUTS,
+    MAX_KEY_LABEL,
+    MAX_UTILITY_KEYS,
     clamp_scale,
     close_rect,
     hit_target,
@@ -23,7 +26,7 @@ from joyflow.ui.keyboard_overlay import (
     panel_origin,
     panel_size,
     special_rects,
-    utility_keys,
+    utility_row_count,
 )
 
 # -- layout data -------------------------------------------------------
@@ -58,9 +61,9 @@ def test_unknown_layout_is_rejected():
 # -- utility row -------------------------------------------------------
 
 
-def test_utility_row_has_the_requested_hotkeys():
-    keys = utility_keys()
-    assert len(keys) == 10
+def test_default_keys_have_the_requested_hotkeys():
+    keys = DEFAULT_KEYS
+    assert len(keys) == 11
     labels = [label for label, _ in keys]
     actions = [action for _, action in keys]
     assert {"Copier", "Couper", "Coller", "Ligne", "Annuler"} <= set(labels)
@@ -72,19 +75,70 @@ def test_utility_row_has_the_requested_hotkeys():
     assert HOTKEY_PREFIX + "home,shift+end" in actions
 
 
-def test_hit_target_round_trip_on_utility_row():
-    for col in range(len(utility_keys())):
-        x0, y0, x1, y1 = key_rect(4, col)
-        assert hit_target((x0 + x1) / 2, (y0 + y1) / 2, "azerty") == ("utility", col)
-        assert hit_target(x0, y0, "azerty") == ("utility", col)
+def test_default_keys_have_a_select_all_key():
+    labels = [label for label, _ in DEFAULT_KEYS]
+    actions = [action for _, action in DEFAULT_KEYS]
+    assert "Sél. tout" in labels
+    assert HOTKEY_PREFIX + "ctrl+a" in actions
+    # Copier/Couper/Coller/Sél. tout restent regroupés.
+    index = labels.index("Coller")
+    assert labels[index + 1] == "Sél. tout"
+    assert actions[index + 1] == HOTKEY_PREFIX + "ctrl+a"
+
+
+def test_utility_block_wraps_every_ten_keys():
+    # The 11 shipped defaults already wrap onto a second row; a 21st key
+    # starts a third one and an empty block collapses to no row at all.
+    assert utility_row_count(len(DEFAULT_KEYS)) == 2
+    assert utility_row_count(len(DEFAULT_KEYS) + 10) == 3
+    assert utility_row_count(0) == 0
+    base = panel_size("azerty")
+    grown = panel_size("azerty", 1.0, len(DEFAULT_KEYS) + 10)
+    assert grown[0] == base[0] and grown[1] > base[1]
+
+
+def test_hit_target_round_trip_on_utility_rows():
+    for flat in range(len(DEFAULT_KEYS)):
+        row = 4 + flat // 10
+        col = flat % 10
+        x0, y0, x1, y1 = key_rect(row, col)
+        assert hit_target((x0 + x1) / 2, (y0 + y1) / 2, "azerty", 1.0, len(DEFAULT_KEYS)) == (
+            "utility",
+            flat,
+        )
+        assert hit_target(x0, y0, "azerty", 1.0, len(DEFAULT_KEYS)) == ("utility", flat)
+
+
+def test_hit_target_reaches_wrapped_custom_keys():
+    total = len(DEFAULT_KEYS) + 2
+    for flat in range(len(DEFAULT_KEYS), total):
+        x0, y0, x1, y1 = key_rect(5, flat % 10)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        assert hit_target(cx, cy, "azerty", 1.0, total) == ("utility", flat)
+    # Sans le compte de touches, ces cases sont hors bloc.
+    assert hit_target(cx, cy, "azerty") is None
 
 
 def test_special_row_sits_below_the_utility_row():
-    width, height = panel_size("azerty")
-    specials = special_rects(width)
+    width = panel_size("azerty")[0]
+    count = len(DEFAULT_KEYS)
+    specials = special_rects(width, 1.0, count)
     for rect in specials.values():
-        assert rect[1] >= key_rect(4, 0)[3], "the special row overlaps the utility row"
-    assert height > specials["enter"][3]
+        assert rect[1] >= key_rect(5, 0)[3], "the special row overlaps the utility row"
+    assert panel_size("azerty", 1.0, count)[1] > specials["enter"][3]
+
+
+def test_extra_keys_grow_the_panel_and_push_specials_down():
+    # Nine more keys fit on the second row; the tenth starts a new one.
+    assert utility_row_count(len(DEFAULT_KEYS) + 9) == 2
+    assert utility_row_count(len(DEFAULT_KEYS) + 10) == 3
+    base_width, base_height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
+    grown_width, grown_height = panel_size("azerty", 1.0, len(DEFAULT_KEYS) + 10)
+    assert grown_width == base_width
+    assert grown_height > base_height
+    base_specials = special_rects(base_width, 1.0, len(DEFAULT_KEYS))
+    grown_specials = special_rects(grown_width, 1.0, len(DEFAULT_KEYS) + 10)
+    assert grown_specials["enter"][1] > base_specials["enter"][1]
 
 
 # -- geometry ----------------------------------------------------------
@@ -278,6 +332,33 @@ def test_window_factory_failure_is_contained():
 def test_unknown_options_fall_back_to_defaults():
     options = KeyboardOptions(layout="dvorak", scale=42.0, position="diagonal")
     assert options == KeyboardOptions(layout="azerty", scale=2.0, position="center")
+
+
+def test_options_coerce_utility_keys():
+    options = KeyboardOptions(
+        utility_keys=(
+            ("Perso", HOTKEY_PREFIX + "ctrl+a"),
+            ("bad",),  # not a (label, action) pair
+            ("x", "y", "z"),  # wrong arity
+            42,  # not a pair at all
+        )
+    )
+    assert options.utility_keys == (("Perso", HOTKEY_PREFIX + "ctrl+a"),)
+    # Labels are truncated to the key width, count is capped to two rows.
+    crowded = KeyboardOptions(
+        utility_keys=tuple(("L" * 40, "t") for _ in range(MAX_UTILITY_KEYS + 5))
+    )
+    assert len(crowded.utility_keys) == MAX_UTILITY_KEYS
+    assert all(len(label) == MAX_KEY_LABEL for label, _ in crowded.utility_keys)
+
+
+def test_options_with_new_keys_rebuild_the_panel():
+    overlay, panels = make_overlay()
+    assert overlay.open(KeyboardOptions(), on_char=lambda c: None) is True
+    options = KeyboardOptions(utility_keys=DEFAULT_KEYS)
+    assert overlay.open(options, on_char=lambda c: None) is True
+    assert len(panels) == 2
+    assert panels[1].request.options.utility_keys == options.utility_keys
 
 
 # -- command parsing ---------------------------------------------------

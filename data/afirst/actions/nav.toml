@@ -1,5 +1,0 @@
-[[action]]
-name = "click right"
-mode = "nav"
-button = "a"
-commands = ['click(button="right")']

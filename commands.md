@@ -113,6 +113,27 @@ gâchette. Pousser le stick vers le haut fait défiler vers le haut.
 | `deadzone` | nombre 0..0.6 | `0.18` | Zone morte radiale |
 | `invert` | booléen | `false` | Inverse le sens |
 
+### `stick_arrows`
+
+Commande **analogique** : l'axe horizontal du stick répète la flèche gauche
+ou droite tant que le stick est incliné. Une pression part immédiatement dès
+le seuil, puis la flèche est tapée `rate` fois par seconde à pleine
+inclinaison (moins si l'inclinaison est plus faible). Pratique pour avancer
+dans une vidéo YouTube : chaque pression de flèche avance d'environ 5 s.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `rate` | nombre 1..60 | `6` | Pressions de flèche par seconde à pleine inclinaison |
+| `deadzone` | nombre 0..0.6 | `0.18` | Zone morte radiale |
+| `invert` | booléen | `false` | Inverse gauche et droite |
+
+La direction est prise au-delà de 50 % d'inclinaison et abandonnée sous 35 %
+ou quand le stick passe de l'autre côté. L'axe vertical du stick est ignoré :
+on peut combiner cette commande avec `scroll()` sur le même stick pour garder
+le défilement vertical.
+
+Exemple : `stick_arrows(deadzone=0.2, rate=6)`
+
 ### `scroll_steps`
 
 Défilement fixe, utilisable sur un bouton.
@@ -165,15 +186,36 @@ sélecteur de macros, cliquer une touche ne le referme jamais. La touche ⇧
 majuscule vaut pour le caractère suivant (relâchement automatique).
 
 Une rangée de **raccourcis utiles** complète les lettres, cliquable comme les
-autres touches :
+autres touches. Elle est entièrement définie par **`data/keyboard.toml`** :
+au premier affichage, le fichier est créé avec les raccourcis par défaut —
+`Copier`/`Couper`/`Coller` (Ctrl+C/X/V), `Sél. tout` (Ctrl+A), `Ligne`
+(sélectionner la ligne entière : Début puis Maj+Fin), `Annuler` (Ctrl+Z),
+`Tab`, `Début`, `Fin`, `Échap`, `Alt+Tab`.
 
-| Touche | Raccourci |
-|---|---|
-| `Copier` / `Couper` / `Coller` | Ctrl+C / Ctrl+X / Ctrl+V |
-| `Ligne` | Sélectionner la ligne entière (Début puis Maj+Fin) |
-| `Annuler` | Ctrl+Z |
-| `Tab` / `Échap` | Tabulation / Échap |
-| `Début` / `Fin` / `Alt+Tab` | Début de ligne / fin de ligne / basculer de fenêtre |
+### Raccourcis du clavier (`data/keyboard.toml`)
+
+Le fichier t'appartient : l'application le lit à chaque ouverture du clavier
+et ne le réécrit jamais. Chaque bloc `[[keys]]` y est une touche, affichée
+dans l'ordre du fichier ; réordonne, supprime ou ajoute librement, puis
+rouvre le clavier (pas besoin de redémarrer). Deux styles : `hotkey`
+(combinaison pynput, tokens séparés par `+`, raccourcis successifs séparés
+par des virgules) ou `text` (texte tapé tel quel — si les deux sont présents,
+`hotkey` gagne) :
+
+```toml
+[[keys]]
+label = "Sél. tout"
+hotkey = "ctrl+a"
+
+[[keys]]
+label = "Mail"
+text = "moi@exemple.fr"
+```
+
+Jusqu'à 20 touches (le panneau grandit tout seul, une rangée de plus tous
+les 10). Résistance aux erreurs : une entrée invalide est ignorée et
+signalée dans le journal sans casser les autres ; si le fichier devient
+illisible, les raccourcis par défaut reprennent.
 
 | Paramètre | Type | Défaut | Description |
 |---|---|---|---|
@@ -278,7 +320,7 @@ Exemple :
 ```toml
 [[action]]
 name = "grid_pick"
-mode = "main"
+mode = "normal"
 button = "lb"
 commands = ["grid()"]
 ```

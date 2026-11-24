@@ -1,0 +1,13 @@
+
+[[action]]
+name = "address"
+mode = "special"
+button = "y"
+commands = ['key(keys="ctrl+l")']
+
+
+[[action]]
+name = "guido"
+mode = "special"
+button = "guide"
+commands = ['mode(name="normal")']

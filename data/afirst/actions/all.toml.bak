@@ -10,7 +10,7 @@ name = "mode_picker"
 label = "Choisir le mode (croix)"
 mode = "all"
 button = ""
-commands = ['mode_pick(up="nav", down="main")']
+commands = ['mode_pick(up="nav", down="normal")']
 
 
 

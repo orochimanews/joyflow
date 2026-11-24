@@ -36,6 +36,12 @@ class UnavailableDesktop:
     def hotkey(self, keys: str) -> None:
         self._fail()
 
+    def key_down(self, key: str) -> None:
+        self._fail()
+
+    def key_up(self, key: str) -> None:
+        self._fail()
+
     def type_text(self, text: str) -> None:
         self._fail()
 

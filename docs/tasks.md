@@ -95,9 +95,14 @@
       rend aussi le focus à la fenêtre d'avant après un choix). Reste
       ouvert jusqu'à fermeture explicite (✕ agrandie ou rappui — bascule
       toggle), touches ⇧ majuscule one-shot, espace/retour/entrée. Rangée de
-      raccourcis : Copier/Couper/Coller (Ctrl+C/X/V), Ligne (Début puis
-      Maj+Fin), Annuler (Ctrl+Z), Tab, Début, Fin, Échap, Alt+Tab
-      (`hotkey:` préfixe exécuté par `DesktopInput.hotkey`). Options réellement
+      raccourcis entièrement définie par `data/keyboard.toml` (fichier relu à
+      chaque ouverture, jamais réécrit ; modèle actif dans
+      `resources/keyboard.toml` : Copier/Couper/Coller, Sél. tout, Ligne,
+      Annuler, Tab, Début, Fin, Échap, Alt+Tab — réordonnables, supprimables,
+      ajout libre avec `hotkey` ou `text`, 20 touches max, chargeur tolérant
+      `services/keyboard_keys.py` : entrées fautives ignorées et signalées
+      dans le journal, repli sur les défauts si le fichier est illisible) ;
+      le bloc passe sur plusieurs rangées si besoin. Options réellement
       appliquées : `layout` (azerty/qwerty), `scale` (0.5–2.0, défaut 1 =
       grand), `position` (center/bottom/top/left/right) ; changement d'options
       pendant l'affichage = panneau reconstruit. Lié à `r3` et au sélecteur

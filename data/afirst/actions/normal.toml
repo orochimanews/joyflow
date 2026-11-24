@@ -10,58 +10,62 @@
 
 [[action]]
 name = "cursor_move"
-label = "Déplacer le curseur"
-mode = "main"
+mode = "normal"
 button = "left_stick"
 trigger = "analog"
 commands = ['move(speed=1200, curve=1.7, deadzone=0.16, accel=0.08)']
 
 [[action]]
-name = "normal_scroll"
-label = "Défiler avec le stick droit"
-mode = "main"
+name = "scroll"
+mode = "normal"
 button = "right_stick"
 trigger = "analog"
 commands = ['scroll(amount=16, curve=1.5, deadzone=0.2)']
 
+[[action]]
+name = "arrows"
+mode = "normal"
+button = "right_stick"
+trigger = "analog"
+commands = ['stick_arrows(deadzone=0.2)']
+
 
 [[action]]
 name = "click_left"
-mode = "main"
+mode = "normal"
 button = "a"
 commands = ['click(button="left")']
 
 [[action]]
 name = "click_middle"
-mode = "main"
-button = "b"
+mode = "normal"
+button = "x"
 commands = ['click(button="middle")']
 
 [[action]]
-name = "back"
-mode = "main"
-button = "x"
+name = "retour"
+mode = "normal"
+button = "b"
 commands = ['key(keys="alt+left")']
 
 [[action]]
 name = "voice"
-mode = "main"
+mode = "normal"
 button = "y"
 commands = ['key(keys="win+h")']
 
 
 [[action]]
-name = "list"
-mode = "main"
+name = "start"
+mode = "normal"
 button = "start"
-commands = ['key(keys="win+tab")']
+commands = ['key(keys="enter")']
 
 [[action]]
-name = "macros"
-label = "Sélecteur de macros"
-mode = "main"
+name = "back"
+mode = "normal"
 button = "back"
-commands = ["macro()"]
+commands = ['key(keys="echap")']
 
 
 
@@ -69,25 +73,25 @@ commands = ["macro()"]
 [[action]]
 name = "grid"
 label = "Grille 3x3"
-mode = "main"
-button = "back"
-commands = ['key(keys="up")']
+mode = "normal"
+button = "dpad_up"
+commands = ["grid()"]
 
 [[action]]
 name = "arrow_left"
-mode = "main"
+mode = "normal"
 button = "dpad_left"
-commands = ['key(keys="echap")']
+commands = ["macro()"]
 
 [[action]]
 name = "arrow_right"
-mode = "main"
+mode = "normal"
 button = "dpad_right"
-commands = ['key(keys="enter")']
+commands = ['key(keys="win+tab")']
 
 [[action]]
 name = "arrow_down"
-mode = "main"
+mode = "normal"
 button = "dpad_down"
 commands = ['keyboard(value="toggle")']
 
@@ -95,25 +99,25 @@ commands = ['keyboard(value="toggle")']
 
 [[action]]
 name = "close"
-mode = "main"
+mode = "normal"
 button = "lt"
 commands = ['key(keys="ctrl+w")']
 
 [[action]]
 name = "open"
-mode = "main"
+mode = "normal"
 button = "rt"
 commands = ['key(keys="ctrl+t")']
 
 [[action]]
 name = "previous"
-mode = "main"
+mode = "normal"
 button = "lb"
 commands = ['key(keys="ctrl+shift+tab")']
 
 [[action]]
 name = "next"
-mode = "main"
+mode = "normal"
 button = "rb"
 commands = ['key(keys="ctrl+tab")']
 
@@ -123,19 +127,23 @@ commands = ['key(keys="ctrl+tab")']
 [[action]]
 name = "drag_toggle"
 label = "Glisser-déposer"
-mode = "main"
+mode = "normal"
 button = "l3"
 commands = ["drag()"]
 
 
 [[action]]
 name = "click_right"
-mode = "main"
+mode = "normal"
 button = "r3"
 commands = ['click(button="right")']
 
 
-
+[[action]]
+name = "guide"
+mode = "normal"
+button = "guide"
+commands = ['mode(name="special")']
 
 
 

@@ -15,6 +15,7 @@ Noms précis utilisés dans le code (backend/frontend) et points d'entrée.
 | Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | catalogue commandes |
 | Curseur analogique | `move`, `_apply_move` | `services/executor.py` | commandes |
 | Molette analogique | `scroll`, `_apply_scroll` | idem | commandes |
+| Flèches sur stick | `stick_arrows`, `_apply_stick_arrows` | `services/executor.py` | commandes |
 | Drag & drop | `drag`, `drag_active` | `_toggle_drag`, `release_all` | badge dashboard |
 | Mapping manette | `GamepadMapping`, `PyGameGamepad` | `inputs/gamepad.py`, `/api/gamepad` | `pages/gamepad.js` |
 | Gâchettes seuil | `trigger_threshold` | `Engine.update` | page Manette |
@@ -34,7 +35,7 @@ Noms précis utilisés dans le code (backend/frontend) et points d'entrée.
 | Carré de mode | `ModeOverlay`, `OverlaySettings` | `ui/overlay.py`, `/api/settings` | `pages/settings.js` |
 | Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py`, `/api/macros` | page Commandes |
 | Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py`, `routes/overlay.py` | — |
-| Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/executor.py` | catalogue commandes |
+| Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | catalogue commandes |
 | Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `routes/app.py`, `__main__._exit_from_command` | catalogue commandes |
 
 ## Détails d'implémentation
