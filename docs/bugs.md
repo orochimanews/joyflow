@@ -15,6 +15,8 @@
 - **Commentaires de `settings.toml` perdus** à l'enregistrement UI.
 - **Pas de migration SQLite** : `create_all` ne modifie pas une table existante.
 - **UI en français uniquement** ; pas de sélecteur de langue.
+- **Raccourcis d'onglets fixes** : `Ctrl+1` à `Ctrl+7` / `Ctrl+9` (non
+  personnalisables pour l'instant ; seul le raccourci global Joy l'est).
 - **Pas de test automatisé réel** de l'injection Windows/SDL ; la validation
   matérielle reste manuelle.
 - **`sleep` bloque la chaîne concernée** (worker), pas le curseur ; une chaîne

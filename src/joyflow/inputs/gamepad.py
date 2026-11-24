@@ -242,6 +242,9 @@ class PyGameGamepad:
                 if not self._connected or self._joystick is None:
                     return None
 
+            if not self._connected or self._joystick is None:
+                return None
+
             joystick = self._joystick
             mapping = self._mapping
             try:
