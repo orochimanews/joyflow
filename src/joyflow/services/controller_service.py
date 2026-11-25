@@ -444,6 +444,7 @@ class ControllerService:
                 scale=float(scale),
                 position=position,
                 utility_keys=loaded.keys,
+                breaks=loaded.breaks,
             )
         )
 

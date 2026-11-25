@@ -183,14 +183,25 @@ bon endroit.
 Le clavier **reste ouvert** jusqu'à fermeture explicite : touche ✕ du panneau
 (agrandie), ou nouvel appel de la commande (bascule). Contrairement au
 sélecteur de macros, cliquer une touche ne le referme jamais. La touche ⇧
-majuscule vaut pour le caractère suivant (relâchement automatique).
+majuscule vaut pour le caractère suivant (relâchement automatique) ; la
+touche **@** (Sym) juste après fonctionne pareil mais affiche une couche de
+**symboles** sur toutes les touches des rangées du haut — ² ³ € @ { } [ ]
+< > | \ ~ $ % ù £ « » … etc., des caractères absents des disposition de base.
+Les deux couches sont exclusives et se désarment après une touche.
+
+La **rangée spéciale** sous les lettres porte Échap, Maj, Sym, l'espace,
+Retour ⌫, Suppr et Entrée ↵ ; Échap et Suppr ne sont pas des caractères et
+passent par le canal hotkey (`hotkey:esc|del`).
 
 Une rangée de **raccourcis utiles** complète les lettres, cliquable comme les
 autres touches. Elle est entièrement définie par **`data/keyboard.toml`** :
 au premier affichage, le fichier est créé avec les raccourcis par défaut —
-`Copier`/`Couper`/`Coller` (Ctrl+C/X/V), `Sél. tout` (Ctrl+A), `Ligne`
-(sélectionner la ligne entière : Début puis Maj+Fin), `Annuler` (Ctrl+Z),
-`Tab`, `Début`, `Fin`, `Échap`, `Alt+Tab`.
+`Copier`/`Couper`/`Coller` (Ctrl+C/X/V), `Sél. tout` (Ctrl+A), `Annuler`
+(Ctrl+Z), `Rétablir` (Ctrl+Y), `Ligne` (sélectionner la ligne entière : Début
+puis Maj+Fin), `Tab`, `Début`, `Fin`, les flèches `← ↑ ↓ →`, `Échap`,
+`Alt+Tab`, `Alt+F4`, `Bureau` (Win+D), `F5`, `Chercher` (Win+S), `⏯`/`⏮`/`⏭`
+(pause/play et pistes), `Muet`, `Vol +`/`Vol -`, `Zoom +`/`Zoom -`/`Zoom 100`
+et `Verrou` (Win+L).
 
 ### Raccourcis du clavier (`data/keyboard.toml`)
 
@@ -212,10 +223,12 @@ label = "Mail"
 text = "moi@exemple.fr"
 ```
 
-Jusqu'à 20 touches (le panneau grandit tout seul, une rangée de plus tous
-les 10). Résistance aux erreurs : une entrée invalide est ignorée et
-signalée dans le journal sans casser les autres ; si le fichier devient
-illisible, les raccourcis par défaut reprennent.
+`new_row = true` commence une nouvelle rangée de touches avant celle-ci
+(comme dans `macros.toml`). Jusqu'à 30 touches et 4 rangées (le panneau
+grandit tout seul, une rangée de plus tous les 10). Résistance aux erreurs :
+une entrée invalide est ignorée et signalée dans le journal sans casser les
+autres ; si le fichier devient illisible, les raccourcis par défaut
+reprennent.
 
 | Paramètre | Type | Défaut | Description |
 |---|---|---|---|

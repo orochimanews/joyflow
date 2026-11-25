@@ -5,12 +5,17 @@ from __future__ import annotations
 from pathlib import Path
 
 from joyflow.services.keyboard_keys import (
+    DEFAULT_BREAKS,
     DEFAULT_KEYS,
     KeyboardKeys,
     default_path,
     load_keys,
 )
-from joyflow.ui.keyboard_overlay import HOTKEY_PREFIX, MAX_UTILITY_KEYS
+from joyflow.ui.keyboard_overlay import (
+    HOTKEY_PREFIX,
+    MAX_UTILITY_KEYS,
+    MAX_UTILITY_ROWS,
+)
 
 # -- missing file / template -------------------------------------------
 
@@ -20,6 +25,7 @@ def test_missing_file_falls_back_to_the_template(tmp_path: Path):
     result = load_keys(tmp_path / "keyboard.toml")
     assert result.errors == ()
     assert result.keys == DEFAULT_KEYS
+    assert result.breaks == DEFAULT_BREAKS
 
 
 def test_default_path_sits_in_the_data_dir():
@@ -33,6 +39,7 @@ def test_template_ships_the_default_shortcuts(tmp_path: Path):
     ensure_file(target)
     # The shipped template must stay in sync with DEFAULT_KEYS.
     assert load_keys(target).keys == DEFAULT_KEYS
+    assert load_keys(target).breaks == DEFAULT_BREAKS
 
 
 # -- valid files -------------------------------------------------------
@@ -87,6 +94,77 @@ def test_empty_file_removes_every_shortcut(tmp_path: Path):
     target = tmp_path / "keyboard.toml"
     target.write_text("# vide\n", encoding="utf-8")
     assert load_keys(target) == KeyboardKeys()
+
+
+# -- new_row breaks (comme dans macros.toml) ----------------------------
+
+
+def test_new_row_starts_a_new_row_before_the_key(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        "\n".join(
+            [
+                "[[keys]]",
+                'label = "A"',
+                'hotkey = "f1"',
+                "",
+                "[[keys]]",
+                'label = "B"',
+                'hotkey = "f2"',
+                "new_row = true",
+                "",
+                "[[keys]]",
+                'label = "C"',
+                'hotkey = "f3"',
+            ]
+        ),
+        encoding="utf-8",
+    )
+    result = load_keys(target)
+    assert result.keys == (
+        ("A", HOTKEY_PREFIX + "f1"),
+        ("B", HOTKEY_PREFIX + "f2"),
+        ("C", HOTKEY_PREFIX + "f3"),
+    )
+    assert result.breaks == frozenset({1})
+    assert result.errors == ()
+
+
+def test_new_row_before_the_first_key_is_a_noop(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        '[[keys]]\nlabel = "A"\nhotkey = "f1"\nnew_row = true\n', encoding="utf-8"
+    )
+    result = load_keys(target)
+    assert result.keys == (("A", HOTKEY_PREFIX + "f1"),)
+    assert result.breaks == frozenset()
+
+
+def test_new_row_of_wrong_type_is_reported(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        '[[keys]]\nlabel = "A"\nhotkey = "f1"\nnew_row = "oui"\n', encoding="utf-8"
+    )
+    result = load_keys(target)
+    assert result.keys == ()
+    assert result.breaks == frozenset()
+    assert len(result.errors) == 1
+    assert "new_row" in result.errors[0]
+
+
+def test_keys_beyond_the_row_cap_are_dropped(tmp_path: Path):
+    # One key per row through breaks: only MAX_UTILITY_ROWS rows fit on the
+    # panel, the following keys are dropped with a reported error.
+    target = tmp_path / "keyboard.toml"
+    blocks = "\n\n".join(
+        f'[[keys]]\nlabel = "T{i}"\nhotkey = "f{i + 1}"\nnew_row = true'
+        for i in range(MAX_UTILITY_ROWS + 3)
+    )
+    target.write_text(blocks, encoding="utf-8")
+    result = load_keys(target)
+    assert len(result.keys) == MAX_UTILITY_ROWS
+    assert len(result.errors) == 1
+    assert "rangées" in result.errors[0]
 
 
 # -- invalid content is skipped, never fatal ---------------------------

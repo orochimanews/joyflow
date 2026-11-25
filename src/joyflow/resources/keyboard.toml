@@ -6,18 +6,26 @@
 #
 # Chaque bloc [[keys]] est une touche de la rangée de raccourcis, affichée
 # dans l'ordre du fichier sous les lettres. Réordonne, supprime ou ajoute
-# librement (20 touches au plus, libellé de 12 caractères). Deux styles :
+# librement (30 touches au plus, 4 rangées au plus, libellé de 12
+# caractères). Trois réglages par touche :
 #
-#   hotkey : combinaison pynput, tokens séparés par « + » (ex. "ctrl+a").
-#            Plusieurs raccourcis à la suite : séparés par une virgule
-#            (ex. "home,shift+end"). Noms : ctrl, alt, shift, cmd/win, esc,
-#            enter, tab, home, end, f1..f12, lettres, chiffres...
-#   text   : texte tapé tel quel dans la fenêtre active (si `hotkey` est
-#            présent, il gagne).
+#   hotkey  : combinaison pynput, tokens séparés par « + » (ex. "ctrl+a").
+#             Plusieurs raccourcis à la suite : séparés par une virgule
+#             (ex. "home,shift+end"). Noms : ctrl, alt, shift, cmd/win, esc,
+#             enter, tab, home, end, delete, left/up/down/right, page_up,
+#             page_down, f1..f12, lettres, chiffres... et multimédia :
+#             play_pause, media_next, media_previous, volume_up, volume_down,
+#             volume_mute.
+#   text    : texte tapé tel quel dans la fenêtre active (si `hotkey` est
+#             présent, il gagne).
+#   new_row : true pour commencer une nouvelle rangée de touches avant
+#             celle-ci (comme dans macros.toml ; 10 touches par rangée).
 #
 # Si le fichier devient illisible, les raccourcis par défaut (ci-dessous)
 # reprennent et l'erreur est signalée dans le journal. Une entrée invalide
 # est ignorée sans bloquer les autres.
+
+# -- Édition -------------------------------------------------------------
 
 [[keys]]
 label = "Copier"
@@ -36,12 +44,16 @@ label = "Sél. tout"
 hotkey = "ctrl+a"
 
 [[keys]]
-label = "Ligne"
-hotkey = "home,shift+end"
-
-[[keys]]
 label = "Annuler"
 hotkey = "ctrl+z"
+
+[[keys]]
+label = "Rétablir"
+hotkey = "ctrl+y"
+
+[[keys]]
+label = "Ligne"
+hotkey = "home,shift+end"
 
 [[keys]]
 label = "Tab"
@@ -55,6 +67,25 @@ hotkey = "home"
 label = "Fin"
 hotkey = "end"
 
+# -- Flèches et fenêtres -------------------------------------------------
+
+[[keys]]
+label = "←"
+hotkey = "left"
+new_row = true
+
+[[keys]]
+label = "↑"
+hotkey = "up"
+
+[[keys]]
+label = "↓"
+hotkey = "down"
+
+[[keys]]
+label = "→"
+hotkey = "right"
+
 [[keys]]
 label = "Échap"
 hotkey = "esc"
@@ -63,15 +94,82 @@ hotkey = "esc"
 label = "Alt+Tab"
 hotkey = "alt+tab"
 
+[[keys]]
+label = "Alt+F4"
+hotkey = "alt+f4"
+
+[[keys]]
+label = "Bureau"
+hotkey = "win+d"
+
+[[keys]]
+label = "F5"
+hotkey = "f5"
+
+[[keys]]
+label = "Chercher"
+hotkey = "win+s"
+
+# -- Média et zoom -------------------------------------------------------
+
+[[keys]]
+label = "⏯"
+hotkey = "play_pause"
+new_row = true
+
+[[keys]]
+label = "⏮"
+hotkey = "media_previous"
+
+[[keys]]
+label = "⏭"
+hotkey = "media_next"
+
+[[keys]]
+label = "Muet"
+hotkey = "volume_mute"
+
+[[keys]]
+label = "Vol +"
+hotkey = "volume_up"
+
+[[keys]]
+label = "Vol -"
+hotkey = "volume_down"
+
+[[keys]]
+label = "Zoom +"
+hotkey = "ctrl+="
+
+[[keys]]
+label = "Zoom -"
+hotkey = "ctrl+-"
+
+[[keys]]
+label = "Zoom 100"
+hotkey = "ctrl+0"
+
+[[keys]]
+label = "Verrou"
+hotkey = "win+l"
+
 # Autres idées — décommente pour les ajouter au panneau :
 #
 # [[keys]]
-# label = "Alt+F4"
-# hotkey = "alt+f4"
+# label = "Page ↑"
+# hotkey = "page_up"
 #
 # [[keys]]
-# label = "Bureau"
-# hotkey = "win+d"
+# label = "Page ↓"
+# hotkey = "page_down"
+#
+# [[keys]]
+# label = "Chercher ici"
+# hotkey = "ctrl+f"
+#
+# [[keys]]
+# label = "Fermer onglet"
+# hotkey = "ctrl+w"
 #
 # [[keys]]
 # label = "Mail"

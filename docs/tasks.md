@@ -122,21 +122,27 @@
       toggle), touches ⇧ majuscule one-shot, espace/retour/entrée. Rangée de
       raccourcis entièrement définie par `data/keyboard.toml` (fichier relu à
       chaque ouverture, jamais réécrit ; modèle actif dans
-      `resources/keyboard.toml` : Copier/Couper/Coller, Sél. tout, Ligne,
-      Annuler, Tab, Début, Fin, Échap, Alt+Tab — réordonnables, supprimables,
-      ajout libre avec `hotkey` ou `text`, 20 touches max, chargeur tolérant
-      `services/keyboard_keys.py` : entrées fautives ignorées et signalées
-      dans le journal, repli sur les défauts si le fichier est illisible) ;
-      le bloc passe sur plusieurs rangées si besoin. Options réellement
+      `resources/keyboard.toml` : Copier/Couper/Coller, Sél. tout, Annuler,
+      Rétablir, Ligne, Tab, Début, Fin, flèches ← ↑ ↓ → (l'ancienne rangée
+      dédiée est supprimée), Échap, Alt+Tab, Alt+F4, Bureau, F5, Chercher,
+      ⏯/⏮/⏭, Muet, Vol +/−, Zoom +/−/100, Verrou — réordonnables,
+      supprimables, ajout libre avec `hotkey` ou `text`, 30 touches max sur
+      4 rangées max, chargeur tolérant `services/keyboard_keys.py` : entrées
+      fautives ignorées et signalées dans le journal, repli sur les défauts
+      si le fichier est illisible) ; `new_row = true` commence une nouvelle
+      rangée de touches avant celle-ci (comme `macros.toml`) ; le bloc passe
+      sur plusieurs rangées si besoin. Options réellement
       appliquées : `layout` (azerty/qwerty), `scale` (0.5–2.0, défaut 1 =
       grand), `position` (center/bottom/top/left/right) ; changement d'options
       pendant l'affichage = panneau reconstruit. À l'ouverture le curseur est
       placé au centre du panneau (`DesktopInput.move_absolute`, callback
-      `center_cursor`) pour démarrer la navigation manette du milieu ; Échap
-      est à gauche de Maj (rangée spéciale, action `hotkey:esc`), l'espace
-      est plus étroite pour lui laisser la place, une rangée de flèches
-      directionnelles (← ↑ ↓ →, `hotkey:left|up|down|right`) suit la rangée
-      spéciale et le bloc de raccourcis personnalisés ferme le panneau tout
+      `center_cursor`) pour démarrer la navigation manette du milieu ; rangée
+      spéciale sous les lettres : Échap à gauche de Maj, touche Sym juste
+      après (couche one-shot comme Maj : toutes les touches du haut
+      affichent alors un symbole — ² ³ € @ { } [ ] < > | \ ~ $ % ù £
+      « » …, `ui/keyboard_overlay.py::_SYM_ROWS`), Suppr juste avant Entrée
+      (`hotkey:del`) — l'espace, qui remplit le reste, est du coup bien plus
+      étroite ; le bloc de raccourcis personnalisés ferme le panneau tout
       en bas. Lié à `r3` et au sélecteur
       (macro `clavier`) dans le profil fourni ; indisponible en `--headless`
       (avertissement, ne bloque jamais).

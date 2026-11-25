@@ -40,15 +40,17 @@ class KeyboardOptions:
     Unknown values fall back to the defaults: the parser already enforces the
     choices, this only protects direct callers. ``utility_keys`` are the
     ``(label, action)`` pairs of the shortcut block loaded from
-    data/keyboard.toml (action already ``hotkey:``-prefixed or literal text);
-    they take part in the equality check, so editing the file rebuilds an
-    open panel on the next command.
+    data/keyboard.toml (action already ``hotkey:``-prefixed or literal text)
+    and ``breaks`` the indices that start a new row (``new_row = true`` in
+    the file); they all take part in the equality check, so editing the file
+    rebuilds an open panel on the next command.
     """
 
     layout: str = "azerty"
     scale: float = 1.0
     position: str = "center"
     utility_keys: tuple[tuple[str, str], ...] = ()
+    breaks: frozenset[int] = frozenset()
 
     def __post_init__(self) -> None:
         if self.layout not in KEYBOARD_LAYOUTS:
@@ -57,6 +59,7 @@ class KeyboardOptions:
             object.__setattr__(self, "position", "center")
         object.__setattr__(self, "scale", clamp_scale(self.scale))
         object.__setattr__(self, "utility_keys", self._clean_keys())
+        object.__setattr__(self, "breaks", self._clean_breaks())
 
     def _clean_keys(self) -> tuple[tuple[str, str], ...]:
         """Coerce ``utility_keys`` into safe ``(label, action)`` pairs."""
@@ -68,6 +71,14 @@ class KeyboardOptions:
                 continue  # malformed entries are skipped, never fatal
             cleaned.append((str(label).strip()[:MAX_KEY_LABEL], str(action)))
         return tuple(cleaned)
+
+    def _clean_breaks(self) -> frozenset[int]:
+        """Keep only ``new_row`` indices that point at a kept key."""
+        return frozenset(
+            index
+            for index in self.breaks
+            if isinstance(index, int) and 0 < index < len(self.utility_keys)
+        )
 
 
 @dataclass(frozen=True)
@@ -214,6 +225,7 @@ class KeyboardOverlay:
             scale=request.options.scale,
             position=request.options.position,
             utility_keys=request.options.utility_keys,
+            breaks=request.options.breaks,
             on_char=request.on_char,
             on_close=request.on_close,
             center_cursor=request.center_cursor,

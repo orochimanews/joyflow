@@ -12,23 +12,26 @@ from joyflow.services.keyboard import (
     KeyboardOverlay,
     KeyboardRequest,
 )
-from joyflow.services.keyboard_keys import DEFAULT_KEYS
+from joyflow.services.keyboard_keys import DEFAULT_BREAKS, DEFAULT_KEYS
 from joyflow.ui.keyboard_overlay import (
     _UTILITY_ROW_INDEX,
     HOTKEY_PREFIX,
     KEYBOARD_LAYOUTS,
     MAX_KEY_LABEL,
     MAX_UTILITY_KEYS,
+    MAX_UTILITY_ROWS,
     KeyboardPanel,
-    arrow_rects,
     clamp_scale,
     close_rect,
     hit_target,
+    key_label,
     key_rect,
     keyboard_rows,
     panel_origin,
     panel_size,
     special_rects,
+    sym_rows,
+    utility_positions,
     utility_row_count,
 )
 
@@ -66,7 +69,7 @@ def test_unknown_layout_is_rejected():
 
 def test_default_keys_have_the_requested_hotkeys():
     keys = DEFAULT_KEYS
-    assert len(keys) == 11
+    assert len(keys) == 30
     labels = [label for label, _ in keys]
     actions = [action for _, action in keys]
     assert {"Copier", "Couper", "Coller", "Ligne", "Annuler"} <= set(labels)
@@ -76,6 +79,27 @@ def test_default_keys_have_the_requested_hotkeys():
     assert HOTKEY_PREFIX + "ctrl+z" in actions
     # Sélectionner la ligne entière : Début puis Maj+Fin.
     assert HOTKEY_PREFIX + "home,shift+end" in actions
+    # La rangée de flèches a déménagé dans keyboard.toml : simples touches
+    # utilitaires maintenant.
+    assert labels.count("←") == 1 and labels.count("→") == 1
+    assert HOTKEY_PREFIX + "left" in actions
+    assert HOTKEY_PREFIX + "up" in actions
+    assert HOTKEY_PREFIX + "down" in actions
+    assert HOTKEY_PREFIX + "right" in actions
+
+
+def test_default_keys_have_media_zoom_and_search_hotkeys():
+    actions = [action for _, action in DEFAULT_KEYS]
+    # Pause/lecture, muet, volumes + et -.
+    assert HOTKEY_PREFIX + "play_pause" in actions
+    assert HOTKEY_PREFIX + "volume_mute" in actions
+    assert HOTKEY_PREFIX + "volume_up" in actions
+    assert HOTKEY_PREFIX + "volume_down" in actions
+    # Zoomer, dézoomer, remettre le zoom normal, chercher.
+    assert HOTKEY_PREFIX + "ctrl+=" in actions
+    assert HOTKEY_PREFIX + "ctrl+-" in actions
+    assert HOTKEY_PREFIX + "ctrl+0" in actions
+    assert HOTKEY_PREFIX + "win+s" in actions
 
 
 def test_default_keys_have_a_select_all_key():
@@ -89,55 +113,90 @@ def test_default_keys_have_a_select_all_key():
     assert actions[index + 1] == HOTKEY_PREFIX + "ctrl+a"
 
 
+def test_default_breaks_match_the_shipped_groups():
+    # Flèches et média/zoom commencent chacun sur une rangée (new_row).
+    assert DEFAULT_BREAKS == frozenset({10, 20})
+    assert utility_row_count(len(DEFAULT_KEYS), DEFAULT_BREAKS) == 3
+
+
 def test_utility_block_wraps_every_ten_keys():
-    # The 11 shipped defaults already wrap onto a second row; a 21st key
-    # starts a third one and an empty block collapses to no row at all.
-    assert utility_row_count(len(DEFAULT_KEYS)) == 2
-    assert utility_row_count(len(DEFAULT_KEYS) + 10) == 3
+    # The 30 shipped defaults fill three rows (the breaks land on the
+    # natural wraps); a 31st key would start a fourth and an empty block
+    # collapses to no row at all.
+    assert utility_row_count(len(DEFAULT_KEYS)) == 3
+    assert utility_row_count(len(DEFAULT_KEYS) + 10) == 4
     assert utility_row_count(0) == 0
     base = panel_size("azerty")
     grown = panel_size("azerty", 1.0, len(DEFAULT_KEYS) + 10)
     assert grown[0] == base[0] and grown[1] > base[1]
 
 
+def test_utility_positions_honor_breaks_like_the_macros():
+    # A break starts a new row before that key; a break before the first
+    # key is a no-op.
+    assert utility_positions(4) == ((0, 0), (0, 1), (0, 2), (0, 3))
+    assert utility_positions(4, frozenset({2})) == ((0, 0), (0, 1), (1, 0), (1, 1))
+    assert utility_positions(4, frozenset({0})) == ((0, 0), (0, 1), (0, 2), (0, 3))
+    assert utility_positions(12, frozenset({5, 10})) == (
+        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
+        (1, 0), (1, 1), (1, 2), (1, 3), (1, 4),
+        (2, 0), (2, 1),
+    )
+
+
+def test_utility_positions_cap_the_rows():
+    # One row per key at most MAX_UTILITY_ROWS rows: the extra keys are
+    # simply absent so the panel never grows off screen.
+    crowded = utility_positions(12, frozenset(range(1, 12)))
+    assert len(crowded) == MAX_UTILITY_ROWS
+    assert crowded == tuple((row, 0) for row in range(MAX_UTILITY_ROWS))
+
+
 def test_hit_target_round_trip_on_utility_rows():
-    for flat in range(len(DEFAULT_KEYS)):
-        row = _UTILITY_ROW_INDEX + flat // 10
-        col = flat % 10
-        x0, y0, x1, y1 = key_rect(row, col)
-        assert hit_target((x0 + x1) / 2, (y0 + y1) / 2, "azerty", 1.0, len(DEFAULT_KEYS)) == (
-            "utility",
-            flat,
-        )
-        assert hit_target(x0, y0, "azerty", 1.0, len(DEFAULT_KEYS)) == ("utility", flat)
+    positions = utility_positions(len(DEFAULT_KEYS), DEFAULT_BREAKS)
+    for flat, (row, col) in enumerate(positions):
+        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + row, col)
+        assert hit_target(
+            (x0 + x1) / 2, (y0 + y1) / 2, "azerty", 1.0, len(DEFAULT_KEYS), DEFAULT_BREAKS
+        ) == ("utility", flat)
+        assert hit_target(
+            x0, y0, "azerty", 1.0, len(DEFAULT_KEYS), DEFAULT_BREAKS
+        ) == ("utility", flat)
 
 
 def test_hit_target_reaches_wrapped_custom_keys():
-    total = len(DEFAULT_KEYS) + 2
-    for flat in range(len(DEFAULT_KEYS), total):
-        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + 1, flat % 10)
+    breaks = frozenset({5})  # force a second row from the 6th key
+    total = 12
+    positions = utility_positions(total, breaks)
+    for flat in range(5, total):
+        row, col = positions[flat]
+        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + row, col)
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        assert hit_target(cx, cy, "azerty", 1.0, total) == ("utility", flat)
+        assert hit_target(cx, cy, "azerty", 1.0, total, breaks) == ("utility", flat)
     # Sans le compte de touches, ces cases sont hors bloc.
     assert hit_target(cx, cy, "azerty") is None
 
 
-def test_utility_block_sits_below_the_arrow_row():
-    width, height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
-    arrows = arrow_rects(width, 1.0, len(DEFAULT_KEYS))
-    for flat in range(len(DEFAULT_KEYS)):
-        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + flat // 10, flat % 10)
-        assert y0 >= max(r[3] for r in arrows.values()), (
-            "the utility block overlaps the arrow row"
+def test_utility_block_sits_below_the_specials():
+    width, height = panel_size("azerty", 1.0, len(DEFAULT_KEYS), DEFAULT_BREAKS)
+    specials = special_rects(width, 1.0, len(DEFAULT_KEYS))
+    positions = utility_positions(len(DEFAULT_KEYS), DEFAULT_BREAKS)
+    for _flat, (row, col) in enumerate(positions):
+        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + row, col)
+        assert y0 >= max(r[3] for r in specials.values()), (
+            "the utility block overlaps the special row"
         )
         assert y1 < height, "the utility block fits inside the panel"
 
 
 def test_extra_keys_grow_the_panel_below_the_specials():
     # The utility block is at the bottom: more keys only grow the panel
-    # downward, the special and arrow rows stay where they are.
-    assert utility_row_count(len(DEFAULT_KEYS) + 9) == 2
-    assert utility_row_count(len(DEFAULT_KEYS) + 10) == 3
+    # downward, the special row stays where it is — and the row cap bounds
+    # the growth (MAX_UTILITY_ROWS rows at most, the extra keys are dropped
+    # by the loader).
+    assert utility_row_count(len(DEFAULT_KEYS) + 1) == 4
+    assert utility_row_count(len(DEFAULT_KEYS) + 10) == 4
+    assert utility_row_count(len(DEFAULT_KEYS) + 100) == MAX_UTILITY_ROWS
     base_width, base_height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
     grown_width, grown_height = panel_size("azerty", 1.0, len(DEFAULT_KEYS) + 10)
     assert grown_width == base_width
@@ -183,56 +242,129 @@ def test_key_rect_tiles_the_grid_without_overlap():
 def test_special_row_sits_below_the_regular_rows():
     _, height = panel_size("azerty")
     specials = special_rects(panel_size("azerty")[0])
-    assert set(specials) == {"esc", "shift", "space", "backspace", "enter"}
+    assert set(specials) == {"esc", "shift", "sym", "space", "backspace", "del", "enter"}
     for name, (x0, y0, x1, y1) in specials.items():
         assert x1 > x0 and y1 > y0, name
         assert y0 >= key_rect(3, 0)[3], f"{name} overlaps the letter rows"
     last = key_rect(3, 9)
     assert specials["enter"][1] >= last[3]
-    # Échap est à gauche de Maj (demande utilisateur).
+    # Échap est à gauche de Maj, Sym juste après (demande utilisateur).
     assert specials["esc"][2] <= specials["shift"][0]
+    assert specials["shift"][2] <= specials["sym"][0]
+    # Suppr juste avant Entrée (demande utilisateur).
+    assert specials["del"][2] <= specials["enter"][0]
     # The space bar fills what is left: wider than any fixed special key,
-    # but narrower than before Échap joined the row.
-    assert specials["space"][1] - specials["space"][0] > specials["enter"][1] - specials["enter"][0]
+    # but much narrower now that Sym and Suppr joined the row.
+    space_w = specials["space"][2] - specials["space"][0]
+    enter_w = specials["enter"][2] - specials["enter"][0]
+    assert space_w > enter_w
+    assert space_w < 2 * enter_w
     assert height > specials["enter"][3]
 
 
-def test_arrow_row_sits_below_the_specials_and_is_centered():
-    width, height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
-    arrows = arrow_rects(width, 1.0, len(DEFAULT_KEYS))
-    assert set(arrows) == {"left", "up", "down", "right"}
-    specials = special_rects(width, 1.0, len(DEFAULT_KEYS))
-    for rect in arrows.values():
-        assert rect[1] >= max(r[3] for r in specials.values()), "arrows overlap the specials"
-        assert rect[3] < height, "arrows fit inside the panel"
-    # The four keys are centered: same margins on both sides.
-    xs = [rect[0] for rect in arrows.values()]
-    assert width - max(rect[2] for rect in arrows.values()) == min(xs)
-    # Regular size: each arrow is as wide as a letter key.
-    for rect in arrows.values():
-        assert rect[2] - rect[0] == key_rect(0, 0)[2] - key_rect(0, 0)[0]
+def test_special_hotkeys_go_through_the_hotkey_channel():
+    from joyflow.ui.keyboard_overlay import _SPECIAL_HOTKEYS
 
-
-def test_hit_target_round_trip_on_arrows():
-    width = panel_size("azerty", 1.0, len(DEFAULT_KEYS))[0]
-    for name, rect in arrow_rects(width, 1.0, len(DEFAULT_KEYS)).items():
-        cx, cy = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
-        assert hit_target(cx, cy, "azerty", 1.0, len(DEFAULT_KEYS)) == ("arrow", name)
-    # Between the arrows (gaps) and above the row: nothing.
-    gap = arrow_rects(width)["left"][2]
-    assert hit_target(gap + 2, arrow_rects(width)["left"][3] - 2, "azerty") is None
-
-
-def test_arrow_and_escape_actions_go_through_the_hotkey_channel():
-    from joyflow.ui.keyboard_overlay import _ARROW_ACTIONS, _SPECIAL_HOTKEYS
-
-    assert _ARROW_ACTIONS == {
-        "left": "hotkey:left",
-        "up": "hotkey:up",
-        "down": "hotkey:down",
-        "right": "hotkey:right",
-    }
+    # Échap et Suppr ne sont pas des caractères : passes combos.
     assert _SPECIAL_HOTKEYS["esc"] == "hotkey:esc"
+    assert _SPECIAL_HOTKEYS["del"] == "hotkey:del"
+
+
+# -- symbol layer (touche Sym) -----------------------------------------
+
+
+def test_every_layout_has_a_symbol_layer_of_ten_by_four():
+    for layout in KEYBOARD_LAYOUTS:
+        rows = sym_rows(layout)
+        assert len(rows) == 4
+        for row in rows:
+            assert len(row) == 10
+            for char in row:
+                assert isinstance(char, str) and len(char) == 1
+
+
+def test_symbol_layer_has_no_duplicate_within_a_layout():
+    for layout in KEYBOARD_LAYOUTS:
+        chars = [char for row in sym_rows(layout) for char in row]
+        assert len(set(chars)) == len(chars), f"duplicate in {layout}"
+
+
+def test_symbol_layer_shows_the_requested_missing_glyphs():
+    azerty = [char for row in sym_rows("azerty") for char in row]
+    # < > @ { } etc. doivent être accessibles.
+    assert {"<", ">", "@", "{", "}", "[", "]", "|", "\\"} <= set(azerty)
+
+
+def test_key_label_applies_the_armed_layer():
+    # Base : la touche (0, 0) tape « 1 » ; Maj : « & » ; Sym : « ² ».
+    assert key_label("azerty", 0, 0) == "1"
+    assert key_label("azerty", 0, 0, shift=True) == "&"
+    assert key_label("azerty", 0, 0, sym=True) == "²"
+    # La couche Sym gagne (les deux ne s'arment jamais ensemble).
+    assert key_label("azerty", 0, 0, shift=True, sym=True) == "²"
+    # w et x passent à < et > en couche Sym.
+    assert key_label("azerty", 3, 0, sym=True) == "<"
+    assert key_label("azerty", 3, 1, sym=True) == ">"
+    # Les lettres du milieu aussi : a → ~.
+    assert key_label("azerty", 1, 0, sym=True) == "~"
+
+
+class _Click:
+    """Minimal stand-in for a Tk event (only x/y are read)."""
+
+    def __init__(self, x: float, y: float) -> None:
+        self.x, self.y = x, y
+
+
+class _FakeCanvas:
+    """No-op canvas: click handlers may repaint, tests have no Tk window."""
+
+    def __getattr__(self, name: str):  # noqa: ANN204 - any Tk method
+        return lambda *args, **kwargs: None
+
+
+def make_panel(on_char) -> KeyboardPanel:
+    panel = KeyboardPanel("azerty", on_char=on_char, on_close=lambda: None)
+    panel._canvas = _FakeCanvas()  # noqa: SLF001 - no Tk window in tests
+    return panel
+
+
+def test_sym_key_arms_the_layer_one_shot_like_shift():
+    typed: list[str] = []
+    panel = make_panel(typed.append)
+    width = panel_size("azerty")[0]
+
+    def click(x: float, y: float) -> None:
+        panel._on_click(_Click(x, y))  # noqa: SLF001 - white-box test
+
+    # Armer Sym par un clic sur la touche.
+    x0, y0, x1, y1 = special_rects(width)["sym"]
+    click((x0 + x1) / 2, (y0 + y1) / 2)
+    assert panel._sym is True and panel._shift is False  # noqa: SLF001
+    # La touche « 4 » tape alors « @ », puis la couche se désarme.
+    x0, y0, x1, y1 = key_rect(0, 3)
+    click((x0 + x1) / 2, (y0 + y1) / 2)
+    assert typed[-1] == "@"
+    assert panel._sym is False  # noqa: SLF001
+    # Sans Sym, la même touche retape « 4 ».
+    click((x0 + x1) / 2, (y0 + y1) / 2)
+    assert typed[-1] == "4"
+
+
+def test_shift_and_sym_layers_are_exclusive():
+    panel = make_panel(lambda c: None)
+    width = panel_size("azerty")[0]
+
+    def click(name: str) -> None:
+        x0, y0, x1, y1 = special_rects(width)[name]
+        panel._on_click(_Click((x0 + x1) / 2, (y0 + y1) / 2))  # noqa: SLF001
+
+    click("shift")
+    assert panel._shift and not panel._sym  # noqa: SLF001
+    click("sym")
+    assert panel._sym and not panel._shift  # noqa: SLF001
+    click("sym")  # re-cliquer désarme (bascule, comme Maj)
+    assert not panel._sym and not panel._shift  # noqa: SLF001
 
 
 def test_hit_target_round_trip():
@@ -424,7 +556,7 @@ def test_options_coerce_utility_keys():
         )
     )
     assert options.utility_keys == (("Perso", HOTKEY_PREFIX + "ctrl+a"),)
-    # Labels are truncated to the key width, count is capped to two rows.
+    # Labels are truncated to the key width, count is capped to the panel.
     crowded = KeyboardOptions(
         utility_keys=tuple(("L" * 40, "t") for _ in range(MAX_UTILITY_KEYS + 5))
     )
@@ -432,13 +564,30 @@ def test_options_coerce_utility_keys():
     assert all(len(label) == MAX_KEY_LABEL for label, _ in crowded.utility_keys)
 
 
+def test_options_coerce_breaks():
+    keys = tuple(("T", "x") for _ in range(8))
+    options = KeyboardOptions(utility_keys=keys, breaks=frozenset({1, 4}))
+    assert options.breaks == frozenset({1, 4})
+    # A break before the first key is a no-op, past the keys it is dropped.
+    assert KeyboardOptions(utility_keys=keys, breaks=frozenset({0, 7, 99})).breaks == frozenset({7})
+    assert KeyboardOptions(utility_keys=(), breaks=frozenset({1})).breaks == frozenset()
+    assert KeyboardOptions(utility_keys=keys, breaks=frozenset({"x"})).breaks == frozenset()  # type: ignore[arg-type]
+    # Breaks take part in the equality check: an edit rebuilds the panel.
+    assert KeyboardOptions(utility_keys=keys, breaks=frozenset({1})) != KeyboardOptions(
+        utility_keys=keys
+    )
+
+
 def test_options_with_new_keys_rebuild_the_panel():
     overlay, panels = make_overlay()
     assert overlay.open(KeyboardOptions(), on_char=lambda c: None) is True
-    options = KeyboardOptions(utility_keys=DEFAULT_KEYS)
+    options = KeyboardOptions(
+        utility_keys=DEFAULT_KEYS, breaks=DEFAULT_BREAKS
+    )
     assert overlay.open(options, on_char=lambda c: None) is True
     assert len(panels) == 2
     assert panels[1].request.options.utility_keys == options.utility_keys
+    assert panels[1].request.options.breaks == options.breaks
 
 
 # -- command parsing ---------------------------------------------------
