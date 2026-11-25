@@ -90,7 +90,7 @@ commands = ['keyboard(value="toggle")']
 name = "arrow_left"
 mode = "normal"
 button = "dpad_left"
-commands = []
+commands = ['key(keys="win")']
 
 [[action]]
 name = "arrow_right"
