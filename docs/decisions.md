@@ -21,18 +21,22 @@ peuvent différer : les alias (`cross`, `l1`...) et la page Manette compensent.
 intégrés, pas de service natif à compiler. Remplaçable par une implémentation
 ctypes/SendInput si besoin d'exclusions ou de jeux.
 
-## ADR-003 — FastAPI + Pywebview + Vite/Vanilla
+## ADR-003 — CustomTkinter pour la fenêtre de contrôle
 
-**Décision** : UI web locale servie par FastAPI, affichée dans Pywebview ;
-CustomTkinter seulement en secours.
+**Décision** : petite fenêtre native CustomTkinter (commutateur Joy, mode
+courant, état manette). Pas d'API HTTP locale, plus d'UI web, plus de
+Pywebview. (Remplace l'ancien ADR-003 « FastAPI + Pywebview + Vite », supprimé
+avec le frontend et l'API.)
 
-**Pourquoi** : design responsive, thèmes, itération rapide, même UI testable
-dans un navigateur. FastAPI fournit la validation et la doc OpenAPI. Vanilla JS
-évite le poids d'un framework pour 7 pages.
+**Pourquoi** : le pilotage se règle dans les TOML de `data/` ; l'interface
+n'a que trois choses à montrer/faire. Une fenêtre Tk native démarre
+instantanément, n'embarque pas WebView2 ni un bundler, et CustomTkinter est
+déjà une dépendance des overlays.
 
-**Conséquences** : deux processus en dev (Vite + API), gestion du port et du
-fallback navigateur. Pas d'accès direct aux API navigateur sensibles ;
-l'injection passe par le backend local.
+**Conséquences** : pas de port réseau (plus de conflit d'instance) ; l'instance
+unique est garantie par un verrou fichier. Ajouter une fonction à la fenêtre
+signifie modifier `ui/window.py` — assumé, la fenêtre reste volontairement
+minimale.
 
 ## ADR-004 — TOML : profils lus, settings réécrits
 
@@ -43,8 +47,8 @@ de vérité, jamais réécrits par l'UI. `settings.toml` est géré par l'applic
 sont du contenu utilisateur, les settings un état applicatif.
 
 **Conséquences** : les commentaires de `settings.toml` sont perdus à chaque
-sauvegarde UI ; les profils ne se rechargent pas automatiquement (bouton
-Recharger / commande).
+sauvegarde (changement de profil) ; les profils ne se rechargent pas
+automatiquement (commande `refresh()` / redémarrage).
 
 ## ADR-005 — DSL de commandes en chaînes
 
@@ -58,24 +62,25 @@ Un parseur strict avec registre de paramètres détecte les fautes de frappe.
 
 ## ADR-006 — Threads dédiés
 
-**Décision** : thread contrôleur 125 Hz + worker d'actions + uvicorn.
+**Décision** : thread contrôleur 125 Hz + worker d'actions.
 
 **Pourquoi** : `sleep` ou une action lente ne doit pas geler le curseur ; SDL
-doit être pompé régulièrement ; l'API doit rester réactive. Les mouvements
-analogiques restent inline pour utiliser le dernier vecteur.
+doit être pompé régulièrement. Les mouvements analogiques restent inline pour
+utiliser le dernier vecteur.
 
 **Conséquences** : verrous et `release_all()` obligatoires lors des transitions
 (désactivation, déconnexion, erreur) pour éviter une souris bloquée.
 
 ## ADR-007 — PyInstaller one-file
 
-**Décision** : un exe unique, UI et ressources embarquées, données à la racine.
+**Décision** : un exe unique, fenêtre et ressources embarquées, données à la
+racine.
 
 **Pourquoi** : simplicité de distribution ; le dossier `data/` partagé évite de
 dupliquer les profils entre dev et build.
 
-**Conséquences** : démarrage un peu plus lent, taille ~80–120 Mo. WebView2 doit
-être présent. L'exe non signé déclenche SmartScreen.
+**Conséquences** : démarrage un peu plus lent, taille ~60–80 Mo. L'exe non
+signé déclenche SmartScreen.
 
 ## ADR-008 — SQLite pour journal/stats
 

@@ -132,3 +132,38 @@ def test_panel_sanity_with_odd_counts():
         width, height = panel_size(count)
         assert width > 0 and height > 0
         assert not math.isnan(width) and not math.isnan(height)
+
+
+def _custom_layout(**overrides):
+    from joyflow.domain.settings import MacroPickerSettings
+
+    return MacroPickerSettings(**overrides)
+
+
+def test_layout_rows_follows_custom_columns():
+    layout = _custom_layout(columns=3)
+    assert layout_rows(7, frozenset(), layout) == ((0, 1, 2), (3, 4, 5), (6,))
+
+
+def test_panel_size_follows_custom_block_dimensions():
+    layout = _custom_layout(block_width=200, block_height=60, gap=4)
+    width, height = panel_size(4, frozenset(), layout)
+    assert width == 2 * 14 + 4 * 200 + 3 * 4
+    assert height == 34 + 60 + 14
+    # The default layout keeps the historical compact panel.
+    assert panel_size(4) == (2 * 14 + 4 * 110 + 3 * 10, 34 + 32 + 14)
+
+
+def test_hit_block_round_trip_with_custom_layout():
+    layout = _custom_layout(block_width=180, block_height=48, gap=6, columns=4)
+    count = 9
+    for index in range(count):
+        x0, y0, x1, y1 = block_rect(index, count, frozenset(), layout)
+        assert hit_block((x0 + x1) // 2, (y0 + y1) // 2, count, frozenset(), layout) == index
+        assert hit_block(x1 + 1, y1 + 1, count, frozenset(), layout) is None
+    # Blocks still tile without overlapping.
+    rects = [block_rect(i, count, frozenset(), layout) for i in range(count)]
+    for i, (x0, y0, x1, y1) in enumerate(rects):
+        for j, (a0, b0, a1, b1) in enumerate(rects):
+            if i != j:
+                assert x1 <= a0 or a1 <= x0 or y1 <= b0 or b1 <= y0

@@ -1,8 +1,20 @@
 # Tâches
 
+## Terminé (v0.2 — allègement)
+
+- [x] Retrait de l'UI web : frontend Vite/JS supprimé, plus de Pywebview,
+      plus d'API HTTP locale (FastAPI/uvicorn retirés des dépendances).
+- [x] Fenêtre de contrôle CustomTkinter (`ui/window.py`) : commutateur Joy,
+      mode courant, état manette, avertissements profil, bouton Quitter ;
+      polling 500 ms. Les réglages restent dans `data/*.toml`.
+- [x] Instance unique par verrou fichier (`data/joyflow.lock`,
+      `services/single_instance.py`) à la place de la sonde HTTP.
+- [x] Overlays conservés tels quels (carré de mode, sélecteur de macros,
+      clavier virtuel) ; `dev.bat` / `deploy.bat` simplifiés sans frontend.
+
 ## Terminé (v0.1)
 
-- [x] Backend FastAPI, CLI, configuration `.env`, logs rotatifs.
+- [x] CLI, configuration `.env`, logs rotatifs.
 - [x] Lecteur SDL2/pygame avec mapping TOML, hotplug, gâchettes normalisées.
 - [x] Moteur : press/release/hold/analog, modes, actions globales, seuils.
 - [x] Commandes : click, down/up, drag, move, scroll, scroll_steps, key, text,
@@ -38,6 +50,11 @@
 - [x] 80 tests pytest, build Vite, smoke API.- [x] Validation navigateur des 7 pages (aucune erreur console, pas d'overflow).
 - [x] Fenêtre Pywebview réelle (icône .ico corrigée).
 - [x] Build exe PyInstaller et raccourci racine.
+- [x] Correctif exe : `LookupError: unknown encoding: idna` au restart depuis
+      l'exe (probe `/api/health` sur `localhost`). PyInstaller n'embarque pas le
+      codec `idna` résolu dynamiquement par `socket.getaddrinfo` : ajout des
+      `hiddenimports` `encodings.idna` / `encodings.punycode` dans
+      `joyflow.spec`.
 - [x] Exe packagé validé : API headless, UI embarquée (`/assets` 200), fenêtre.
 - [x] Macros stockées (`macros.toml` **ou tout fichier `actions/*.toml`**,
       blocs `[[macro]]` name/label/commands ; en cas de doublon `macros.toml`
@@ -52,6 +69,11 @@
 - [x] Sélecteur de macros en lignes de 10 blocs maximum ;
       `new_row = true` dans un bloc `[[macro]]` force un retour
       à la ligne avant ce bloc (clé `MacroDef.new_row`).
+- [x] Taille des blocs du sélecteur personnalisable : section
+      `[macro_picker]` de `data/settings.toml` (`block_width`,
+      `block_height`, `gap`, `columns`, `font_size`) + curseurs dans la
+      page Réglages avec aperçu ; lus au moment de l'ouverture du panneau
+      (`MacroPicker` reçoit un `settings_provider`).
 - [x] Correctif régression sélecteur : `MacroPicker.open` lance
       désormais lui-même la méthode `start()` de l'overlay (la factory ne
       faisait que construire le panneau — thread jamais démarré, fenêtre
@@ -127,16 +149,16 @@
 ## Prochaines étapes suggérées
 
 1. **Valider en réel** : boutons Xbox, clics, drag, molette, volume, hotkey,
-   fenêtre Pywebview, exe déployé.
+   fenêtre de contrôle, exe déployé.
 2. **Détection automatique des manettes** : lister les périphériques et choisir
-   celui du profil depuis l'UI, sans éditer gamepad.toml.
+   celui du profil sans éditer gamepad.toml.
 3. **Assistant de mapping** : « appuie sur le bouton A » → écrit l'index.
 4. **Tray + démarrage minimisé** : icône barre des tâches, quitter proprement.
 5. **Rechargement automatique** des TOML (surveillance mtime, option).
 6. **Profils par application** (fenêtre active) et modes automatiques.
 7. **Précision / accélération avancées** : bouton « slow », double tap, deadzone
    par axe, courbe par direction.
-8. **Macros enregistrées depuis l'UI** (suite de commandes + timing), en
+8. **Macros enregistrées** (suite de commandes + timing), en
    complément de `macros.toml` et du sélecteur `macro()`.
 9. **I18n FR/EN** de l'interface.
 10. **Migrations SQLite** et purge du journal.

@@ -2,38 +2,36 @@
 
 Contrôle ton ordinateur avec une manette : curseur, clics, glisser-déposer,
 molette, clavier, volume et modes, le tout configurable dans des fichiers TOML.
-Interface locale dans une fenêtre de bureau (Pywebview) et API locale FastAPI.
+Petite fenêtre de contrôle native (CustomTkinter), sans serveur web.
 
 ## Fonctionnalités
 
-- Bouton **Joy ON/OFF** global (UI, manette ou raccourci `Ctrl+Alt+J`).
+- Bouton **Joy ON/OFF** global (fenêtre, manette ou raccourci `Ctrl+Alt+J`).
 - Curseur analogique avec vitesse, courbe, zone morte, lissage, inversion et
   ratio largeur / hauteur (écran plus large que haut).
 - Clics gauche/milieu/droit, double-clic, glisser-déposer.
 - Molette analogique ou par crans, clavier/raccourcis, volume et médias.
 - Modes (bureau, défilement, média) et actions globales.
-- Profils complets dans `data/<profil>/`, copiables et rechargeables à chaud.
-- Mapping manette générique (index bruts SDL2) avec page de test en direct.
+- Profils complets dans `data/<profil>/`, copiables et rechargeables à chaud
+  (commande `refresh()`).
+- Mapping manette générique (index bruts SDL2).
+- Carré de mode en overlay, sélecteur de macros, clavier virtuel cliquable.
 - Journal et statistiques dans SQLite.
-- Thème sombre/clair, taille de police, raccourcis d'onglets façon Chrome.
 
 ## Prérequis
 
 - Windows 11 (testé), clavier AZERTY sans importance.
 - [uv](https://docs.astral.sh/uv/) et Python 3.11+ (uv gère le venv).
-- [Node.js](https://nodejs.org/) + [pnpm](https://pnpm.io/).
-- WebView2 (installé par défaut sur Windows 11).
 - Une manette XInput ou DirectInput (Xbox One validée).
 
 ## Installation
 
 ```powershell
 uv sync
-pnpm install --dir frontend
 ```
 
 Copie `.env.example` vers `.env` si nécessaire (déjà créé dans ce dépôt). Le
-port et le niveau de logs s'y règlent.
+niveau de logs et le dossier de données s'y règlent.
 
 ## Lancer
 
@@ -44,50 +42,40 @@ port et le niveau de logs s'y règlent.
 ou manuellement :
 
 ```powershell
-pnpm --dir frontend dev          # terminal 1 : Vite (127.0.0.1:5173)
-uv run python -m joyflow --dev   # terminal 2 : fenêtre + API (8765)
-```
-
-Sans mode dev (utilise `frontend/dist` déjà construit) :
-
-```powershell
-pnpm --dir frontend build
 uv run python -m joyflow
 ```
 
 Options utiles :
 
 ```powershell
-uv run python -m joyflow --headless          # API seule (tests agent)
-uv run python -m joyflow --port 8799         # autre port
-uv run python -m joyflow --no-hotkeys        # ne pas capturer le raccourci global
+uv run python -m joyflow --headless      # moteur seul, sans fenêtre
+uv run python -m joyflow --no-hotkeys    # ne pas capturer le raccourci global
+uv run python -m joyflow --no-overlay    # masquer le carré de mode
 ```
 
-Si une instance Joyflow tourne déjà sur le port, le lancement s'arrête avec un
-message clair : ferme l'instance ou choisis un autre port.
+Si une instance Joyflow tourne déjà (verrou `data/joyflow.lock`), le lancement
+s'arrête avec un message clair : ferme l'instance existante.
 
 ## Utilisation
 
-- **Accueil** : état Joy, manette, profil et mode ; boutons de mode.
-- **Manette** : nom du périphérique, valeurs brutes des boutons/axes et mapping.
-- **Actions** : lecture des liaisons du profil, erreurs de configuration.
-- **Commandes** : catalogue complet avec paramètres et exemples.
-- **Profils** : activer, créer depuis un autre profil, ouvrir le dossier,
-  supprimer (sauf `afirst` et le profil actif).
-- **Journal** : événements et erreurs, horodatage local.
-- **Paramètres** : thème, taille de police, Joy au démarrage, raccourci global.
+La fenêtre de contrôle est volontairement minimale :
 
-Après modification d'un `.toml`, clique **Recharger** sur la page Actions ou
-Manette (le fichier n'est pas surveillé automatiquement).
+- **Contrôle Joy** : commutateur ON/OFF (comme le raccourci global).
+- **Mode** : mode courant du profil actif.
+- **Manette** : nom du périphérique détecté (vert = connectée).
+- Avertissements/erreurs du profil actif, et bouton **Quitter**.
 
-Raccourcis : `Ctrl+1` à `Ctrl+7` pour les onglets, `Ctrl+9` pour Paramètres,
-`Échap` ferme les fenêtres ou retire le focus d'un champ.
+Tous les réglages vivent dans les TOML de `data/` : édite le fichier pendant
+que l'app tourne puis lance la commande `refresh()` (liée à une manette ou
+au raccourci global), ou redémarre. Le profil actif se change via la commande
+`profile()` ou `data/settings.toml` (`app.profile`).
 
 ## Données et configuration
 
 ```text
 data/
-  settings.toml        # préférences de l'application (réécrit par l'UI)
+  settings.toml        # préférences de l'application
+  joyflow.lock         # verrou mono-instance
   joyflow.db           # journal + statistiques (SQLite, ignoré par git)
   logs/joyflow.log     # logs rotatifs
   afirst/
@@ -106,10 +94,9 @@ Les actions sont définies dans les fichiers `*.toml` du sous-dossier
 `main.toml` lu comme les autres, tous chargés par ordre de nom). Un nom
 d'action dupliqué entre deux fichiers est ignoré avec une erreur.
 
-Les préférences de l'application sont dans `data/settings.toml` (thème, police,
-profil actif, Joy au démarrage, raccourci global, vitesse et ratio X/Y du
-curseur, carré de mode). Ce fichier est réécrit quand tu cliques
-**Enregistrer** dans les paramètres.
+Les préférences de l'application sont dans `data/settings.toml` (thème et
+police de la fenêtre, profil actif, Joy au démarrage, raccourci global,
+vitesse et ratio X/Y du curseur, carré de mode, sélecteur de macros).
 
 Exemple d'action :
 
@@ -129,8 +116,7 @@ commands = ['move(speed=1150, curve=1.7)']
 ```
 
 `button` est facultatif : `button = ""` (ou la clé absente) conserve l'action
-sans liaison manette. Elle apparaît dans la page **Actions** (« Non liée »)
-mais ne se déclenche pas.
+sans liaison manette. Elle reste chargée mais ne se déclenche pas.
 
 Références : [commands.md](commands.md) et [joypad.md](joypad.md).
 
@@ -147,7 +133,6 @@ Références : [commands.md](commands.md) et [joypad.md](joypad.md).
 ```powershell
 uv run ruff check src tests
 uv run pytest
-pnpm --dir frontend build
 ```
 
 Les tests utilisent un dossier `data/` temporaire et des backends manette/souris
@@ -168,10 +153,10 @@ Appuie sur chaque bouton et note les index affichés, puis reporte-les dans
 .\deploy.bat
 ```
 
-Le script installe les dépendances, construit l'UI, produit `dist\Joyflow.exe`,
-le copie à la racine sous `Joyflow.exe` et crée `Joyflow.lnk`. L'exe utilise le
-dossier `data/` de la racine : dev et version packagée partagent les mêmes
-profils, réglages et base.
+Le script installe les dépendances, produit `dist\Joyflow.exe`, le copie à la
+racine sous `Joyflow.exe` et crée `Joyflow.lnk`. L'exe utilise le dossier
+`data/` de la racine : dev et version packagée partagent les mêmes profils,
+réglages et base.
 
 Détails : [docs/deployment.md](docs/deployment.md).
 
@@ -180,21 +165,20 @@ Détails : [docs/deployment.md](docs/deployment.md).
 - Joyflow injecte des entrées souris/clavier locales. Les actions `open`,
   `key` et `text` sont puissantes : ne charge que des profils de confiance.
 - Une seule manette est pilotée à la fois ; le choix se fait dans
-  `gamepad.toml` ou sur la page Manette (via l'index).
-- Pas de tray, d'overlay, de profils par application ni de macros enregistrées
-  pour l'instant. Voir [docs/bugs.md](docs/bugs.md).
+  `gamepad.toml`.
+- Pas de tray, d'overlay in-game, de profils par application ni de macros
+  enregistrées pour l'instant. Voir [docs/bugs.md](docs/bugs.md).
 
 ## Dépannage
 
 | Problème | Piste |
 |---|---|
-| Port occupé | Ferme l'instance, ou `--port 8799` / `JOYFLOW_PORT=8799` |
-| Manette non détectée | Rebranche, attends 2 s, ouvre la page Manette, vérifie `[device]` |
-| Mauvais bouton | Relève l'index brut sur la page Manette et corrige `gamepad.toml` |
+| « instance déjà en cours » | Ferme l'instance existante (verrou `data/joyflow.lock`) |
+| Manette non détectée | Rebranche, attends 2 s, vérifie `[device]` de `gamepad.toml` |
+| Mauvais bouton | Relève l'index brut (`scripts/gamepad_probe.py`) et corrige `gamepad.toml` |
 | Gâchettes inversées | Ajuste `triggers.raw_min` (`-1.0` ou `0.0`) |
-| Fenêtre intégrée KO | Un mode de secours propose d'ouvrir l'UI dans le navigateur |
-| Raccourci global inactif | Conflit avec un autre logiciel ; change le raccourci |
-| Comportement inattendu | `data/joyflow.db` (page Journal) et `data/logs/joyflow.log` |
+| Raccourci global inactif | Conflit avec un autre logiciel ; change `[hotkeys]` dans `settings.toml` |
+| Comportement inattendu | `data/joyflow.db` et `data/logs/joyflow.log` |
 
 ## Licence
 

@@ -1,4 +1,4 @@
-"""Tests for the mode overlay square: pure helpers, settings and API wiring."""
+"""Tests for the mode overlay square: pure helpers and settings wiring."""
 
 from __future__ import annotations
 
@@ -76,10 +76,10 @@ def test_geometry_clamps_inside_screen():
     assert (x, y) == (0, 0)
 
 
-def test_overlay_settings_roundtrip(api_client, context):
-    response = api_client.put(
-        "/api/settings",
-        json={
+def test_overlay_settings_roundtrip(context):
+    store = context.settings_store
+    updated = store.update(
+        {
             "overlay": {
                 "size": 20,
                 "margin_x": 4,
@@ -88,12 +88,11 @@ def test_overlay_settings_roundtrip(api_client, context):
             }
         },
     )
-    assert response.status_code == 200
-    overlay = response.json()["settings"]["overlay"]
-    assert overlay["size"] == 20
-    assert overlay["margin_x"] == 4
-    assert overlay["background_to"] == "#123456"
-    assert overlay["labels"]["desktop"] == "D"
+    overlay = updated.overlay
+    assert overlay.size == 20
+    assert overlay.margin_x == 4
+    assert overlay.background_to == "#123456"
+    assert overlay.labels == {"desktop": "D"}
 
     raw = tomllib.loads((context.config.data_dir / "settings.toml").read_text(encoding="utf-8"))
     assert raw["overlay"]["size"] == 20
@@ -101,17 +100,22 @@ def test_overlay_settings_roundtrip(api_client, context):
     assert raw["overlay"]["labels"] == {"desktop": "D"}
 
 
-def test_overlay_settings_partial_update_keeps_other_values(api_client):
-    api_client.put("/api/settings", json={"overlay": {"size": 64}})
-    response = api_client.put("/api/settings", json={"overlay": {"opacity": 50}})
-    overlay = response.json()["settings"]["overlay"]
-    assert overlay["size"] == 64
-    assert overlay["opacity"] == 50
-    assert overlay["enabled"] is True
+def test_overlay_settings_partial_update_keeps_other_values():
+    from joyflow.services.settings_store import deep_merge
+
+    base = OverlaySettings().model_dump()
+    deep_merge(base, {"size": 64})
+    deep_merge(base, {"opacity": 50})
+    overlay = OverlaySettings.model_validate(base)
+    assert overlay.size == 64
+    assert overlay.opacity == 50
+    assert overlay.enabled is True
 
 
-def test_overlay_settings_invalid_values_are_rejected(api_client):
-    assert api_client.put("/api/settings", json={"overlay": {"size": 999}}).status_code == 422
-    assert api_client.put("/api/settings", json={"overlay": {"background": "red"}}).status_code == 422
-    assert api_client.put("/api/settings", json={"overlay": {"background_to": "red"}}).status_code == 422
-    assert api_client.get("/api/settings").json()["settings"]["overlay"]["size"] == 20
+def test_overlay_settings_invalid_values_are_rejected():
+    with pytest.raises(ValidationError):
+        OverlaySettings(size=999)
+    with pytest.raises(ValidationError):
+        OverlaySettings(background="red")
+    with pytest.raises(ValidationError):
+        OverlaySettings(background_to="red")

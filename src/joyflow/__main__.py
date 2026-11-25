@@ -9,12 +9,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from joyflow import __version__
-from joyflow.api.http import create_app
 from joyflow.config import AppConfig
 from joyflow.logging_setup import ensure_standard_streams, setup_logging
 from joyflow.services.app_exit import spawn_relauncher
 from joyflow.services.context import build_context
-from joyflow.ui.server import BackendServer, probe_existing_instance, wait_for_url
+from joyflow.services.single_instance import SingleInstanceLock
 from joyflow.ui.window import run_window
 
 LOGGER = logging.getLogger("joyflow.main")
@@ -22,17 +21,12 @@ LOGGER = logging.getLogger("joyflow.main")
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="joyflow", description="Control your computer with a gamepad.")
-    parser.add_argument("--dev", action="store_true", help="Load the Vite dev server instead of the built UI.")
-    parser.add_argument("--devtools", action="store_true", help="Open the window with developer tools.")
     parser.add_argument(
         "--headless",
-        "--api-only",
         dest="headless",
         action="store_true",
-        help="Run the API without the main window (the mode square still shows).",
+        help="Run without the control window (the mode square still shows).",
     )
-    parser.add_argument("--host", help="Override JOYFLOW_HOST.")
-    parser.add_argument("--port", type=int, help="Override JOYFLOW_PORT.")
     parser.add_argument("--no-hotkeys", action="store_true", help="Do not register global shortcuts.")
     parser.add_argument("--no-overlay", action="store_true", help="Do not show the mode indicator square.")
     parser.add_argument(
@@ -45,7 +39,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _shutdown(server: BackendServer, context) -> None:  # noqa: ANN001
+def _shutdown(context) -> None:  # noqa: ANN001
     def _step(label: str, action) -> None:  # noqa: ANN001
         try:
             action()
@@ -54,9 +48,8 @@ def _shutdown(server: BackendServer, context) -> None:  # noqa: ANN001
 
     # Stop every subsystem concurrently: the slowest join sets the wait
     # instead of the sum of all joins (seconds instead of ~10 s serial).
-    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="joyflow-shutdown") as pool:
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="joyflow-shutdown") as pool:
         futures = (
-            pool.submit(_step, "API server", server.stop),
             pool.submit(_step, "mode overlay", context.overlay.stop),
             pool.submit(_step, "controller", context.controller.stop),
         )
@@ -66,7 +59,7 @@ def _shutdown(server: BackendServer, context) -> None:  # noqa: ANN001
     LOGGER.info("Joyflow stopped")
 
 
-def _exit_from_command(server: BackendServer, context, restart: bool) -> None:  # noqa: ANN001
+def _exit_from_command(context, restart: bool) -> None:  # noqa: ANN001
     """Quit the app (on a detached thread) for quit()/restart() commands."""
     try:
         if restart:
@@ -74,7 +67,7 @@ def _exit_from_command(server: BackendServer, context, restart: bool) -> None:  
                 spawn_relauncher()
             except Exception:  # noqa: BLE001
                 LOGGER.exception("Restart cancelled: unable to spawn the new instance")
-        _shutdown(server, context)
+        _shutdown(context)
     finally:
         os._exit(0)
 
@@ -83,24 +76,21 @@ def main(argv: list[str] | None = None) -> int:
     ensure_standard_streams()
     args = parse_args(argv)
     if args.delay_start > 0:
-        # restart(): give the previous instance time to release the port.
+        # restart(): give the previous instance time to release the lock.
         time.sleep(args.delay_start)
-    if args.port:
-        os.environ["JOYFLOW_PORT"] = str(args.port)
-    if args.host:
-        os.environ["JOYFLOW_HOST"] = args.host
 
     config = AppConfig.load()
     logger = setup_logging(config.data_dir, config.log_level)
-    logger.info("Joyflow %s starting (env=%s, port=%s)", __version__, config.env, config.port)
+    logger.info("Joyflow %s starting (env=%s)", __version__, config.env)
 
-    existing = probe_existing_instance(config.api_base_url)
-    if existing is not None:
+    lock = SingleInstanceLock(config.data_dir)
+    # restart() relaunches with --delay-start: still retry a little in case
+    # the old instance takes longer than expected to shut down.
+    if not lock.acquire(timeout_s=8.0 if args.delay_start else 0.5):
         logger.error(
-            "Une instance Joyflow répond déjà sur %s (uptime %.1fs). "
-            "Ferme-la ou choisis un autre port avec JOYFLOW_PORT / --port.",
-            config.api_base_url,
-            float(existing.get("uptime_s") or 0.0),
+            "Une instance Joyflow est déjà en cours (verrou %s). "
+            "Ferme-la ou supprime le verrou si le processus est bien mort.",
+            lock.path,
         )
         return 1
 
@@ -108,64 +98,34 @@ def main(argv: list[str] | None = None) -> int:
     context.controller.start()
 
     # The mode square is independent of the main window: show it in headless
-    # mode too, unless explicitly disabled (useful for API/browser runs).
+    # mode too, unless explicitly disabled (useful for test/CI runs).
     if not args.no_overlay:
         context.overlay.start()
 
-    server = BackendServer(create_app(context), config)
-    if not server.start():
-        message = (
-            f"Le serveur n'a pas pu démarrer sur {config.api_base_url}. "
-            "Le port est peut-être déjà utilisé ou bloqué."
-        )
-        logger.error(message)
-        if not args.headless:
-            from joyflow.ui.native_fallback import show_fallback_window
-
-            show_fallback_window(config.api_base_url, message)
-        _shutdown(server, context)
-        os._exit(1)
-
-    # quit()/restart() commands and /api/app/quit|restart go through here.
-    context.app_exit.set_handler(
-        lambda restart: _exit_from_command(server, context, restart)
-    )
-
-    uvicorn_url = config.api_base_url + "/"
-    window_url = uvicorn_url
-    if args.dev:
-        dev_url = config.dev_url.rstrip("/") + "/"
-        if wait_for_url(dev_url, seconds=6.0):
-            window_url = dev_url
-            logger.info("Using Vite dev server at %s", dev_url)
-        else:
-            logger.warning("Vite dev server unreachable at %s; using the built UI", dev_url)
+    # quit()/restart() commands go through here.
+    context.app_exit.set_handler(lambda restart: _exit_from_command(context, restart))
 
     try:
         if args.headless or not config.open_window:
-            logger.info("Joyflow is running without a window: %s", uvicorn_url)
-            while server.running:
+            logger.info("Joyflow is running without a window (headless)")
+            while True:
                 time.sleep(0.5)
         else:
             try:
-                run_window(
-                    window_url,
-                    debug=args.devtools,
-                    picker=context.controller.macro_picker,
-                    keyboard=context.controller.keyboard_overlay,
-                )
-            except Exception as exc:  # noqa: BLE001 - webview may be unavailable
-                logger.exception("Unable to open the desktop window")
-                from joyflow.ui.native_fallback import show_fallback_window
-
-                show_fallback_window(uvicorn_url, f"Détail : {exc}")
+                run_window(context)
+            except Exception:  # noqa: BLE001 - Tk/customtkinter may be unavailable
+                logger.exception("Unable to open the control window")
+                logger.info("Joyflow keeps running headless; close this console to stop it")
+                while True:
+                    time.sleep(0.5)
     except KeyboardInterrupt:
         logger.info("Interrupted by user")
     finally:
-        _shutdown(server, context)
+        _shutdown(context)
+        lock.release()
         # Everything is closed and flushed; interpreter teardown with the
-        # leftover daemon threads (pynput, pygame, webview) can stall the
-        # console for several seconds on Windows, so leave immediately.
+        # leftover daemon threads (pynput, pygame, Tk) can stall the console
+        # for several seconds on Windows, so leave immediately.
         os._exit(0)
     return 0
 

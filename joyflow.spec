@@ -1,33 +1,21 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller specification for the Joyflow one-file desktop executable."""
 
-from PyInstaller.utils.hooks import collect_all
-
 datas = [
-    ("frontend/dist", "frontend"),
     ("src/joyflow/resources", "joyflow_resources"),
     ("assets", "assets"),
 ]
 binaries = []
 hiddenimports = [
-    "webview.platforms.edgechromium",
-    "clr_loader",
-    "pythonnet",
     "pynput.keyboard._win32",
     "pynput.mouse._win32",
     "pynput._util.win32",
     "tkinter",
-    "uvicorn.logging",
-    "uvicorn.loops.auto",
-    "uvicorn.protocols.http.auto",
-    "uvicorn.protocols.websockets.auto",
-    "uvicorn.lifespan.on",
+    # Needed by socket.getaddrinfo("localhost", ...) in urllib: PyInstaller
+    # does not detect this dynamic codec import, so bundling is explicit.
+    "encodings.idna",
+    "encodings.punycode",
 ]
-
-webview_datas, webview_binaries, webview_hidden = collect_all("webview")
-datas += webview_datas
-binaries += webview_binaries
-hiddenimports += webview_hidden
 
 a = Analysis(
     ["run_joyflow.py"],

@@ -2,8 +2,8 @@
 
 A tiny borderless Tk window runs on its own daemon thread and shows the
 letter of the active mode. Geometry, gradient colors and per-mode labels come
-from ``data/settings.toml`` (``[overlay]``) and can be changed live from the
-settings API. Only the primary screen is supported.
+from ``data/settings.toml`` (``[overlay]``); edit the file by hand then run
+the ``refresh()`` command (or restart). Only the primary screen is supported.
 """
 
 from __future__ import annotations
@@ -90,7 +90,7 @@ class ModeOverlay:
             self._thread.join(timeout=1.5)
 
     def apply_settings(self, settings: Settings) -> None:
-        """Live-update the square; callable from any thread (API, tests)."""
+        """Live-update the square; callable from any thread (window, tests)."""
         with self._lock:
             self._settings = settings.overlay.model_copy(deep=True)
 

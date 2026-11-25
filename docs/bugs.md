@@ -16,36 +16,32 @@
   à la connexion.
 - **Stats analogiques non comptées** : éviter 125 écritures SQLite/seconde.
 - **Rechargement manuel des profils** : aucune surveillance de fichiers.
-- **Commentaires de `settings.toml` perdus** à l'enregistrement UI.
+- **Commentaires de `settings.toml` perdus** à chaque réécriture par l'app
+  (changement de profil).
 - **Pas de migration SQLite** : `create_all` ne modifie pas une table existante.
 - **UI en français uniquement** ; pas de sélecteur de langue.
-- **Raccourcis d'onglets fixes** : `Ctrl+1` à `Ctrl+7` / `Ctrl+9` (non
-  personnalisables pour l'instant ; seul le raccourci global Joy l'est).
 - **Pas de test automatisé réel** de l'injection Windows/SDL ; la validation
   matérielle reste manuelle.
 - **`sleep` bloque la chaîne concernée** (worker), pas le curseur ; une chaîne
   très longue retarde les actions suivantes.
 - **Raccourci global** : peut entrer en conflit avec un autre logiciel ; aucun
   mécanisme de résolution automatique.
-- **Fenêtre Pywebview** : si WebView2 est absent, fallback navigateur
-  uniquement.
 
 ## Dette / incidents à surveiller
 
 - `ControllerService.start()` ne vérifie pas que le thread a survécu à une
-  erreur d'initialisation SDL ; `last_error` est exposé mais l'UI ne propose pas
-  encore de redémarrage du moteur.
-- Les erreurs d'un fichier TOML sont visibles sur Accueil/Actions, mais la page
-  Manette n'affiche que le mapping.
-- Pas de test front automatisé : le build Vite valide la syntaxe, pas le rendu.
+  erreur d'initialisation SDL ; `last_error` est exposé mais la fenêtre ne
+  propose pas encore de redémarrage du moteur.
+- Les erreurs d'un fichier TOML apparaissent dans la fenêtre de contrôle
+  (premier avertissement/erreur) et le journal.
 - La taille de police > 18 peut allonger fortement certains libellés ; le layout
-  est fluide mais à vérifier visuellement.
+  de la fenêtre est fluide mais à vérifier visuellement.
 - `pygame.event.pump()` peut échouer sur des builds SDL particuliers ; le
   lecteur continue en espérant la mise à jour, sans certitude.
 
 ## Signaler un bug
 
 1. Reproduire, noter l'heure.
-2. Ouvrir la page Journal (niveau erreur) et `data/logs/joyflow.log`.
-3. Vérifier `data/<profil>/*.toml` (page Actions pour les erreurs de validation).
+2. Ouvrir `data/logs/joyflow.log`.
+3. Vérifier `data/<profil>/*.toml`.
 4. Ajouter les étapes et le modèle de manette.

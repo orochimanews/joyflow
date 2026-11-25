@@ -3,29 +3,26 @@
 ## Vue d'ensemble
 
 ```text
-┌──────────────── UI (Pywebview) ────────────────┐
-│ Vite + Vanilla JS (frontend/src)               │
-│ pages/*.js (dashboard, manette, actions, ...)  │
-└───────────────▲────────────────────────────────┘
-                │ HTTP JSON (127.0.0.1:PORT)
-┌───────────────┴──── FastAPI (api/) ────────────┐
-│ routes/status.py  routes/profiles.py           │
-│ routes/settings.py  schemas.py  deps.py        │
-└───────────────▲────────────────────────────────┘
-                │
-┌───────────────┴──── Services ──────────────────┐
-│ ControllerService (thread 125 Hz, état global) │
-│  ├── Engine (edges, modes, hold, analog)       │
-│  ├── RoutineExecutor (queue + thread actions)  │
-│  ├── ProfileStore / SettingsStore (TOML)       │
-│  ├── Database (SQLModel/SQLite)                │
-│  └── GlobalHotkeyManager (pynput)              │
-└───────┬───────────────────────────┬────────────┘
+┌──────── Fenêtre de contrôle (CustomTkinter) ─────┐
+│ Joy on/off, mode courant, manette, quitter       │
+└───────────────▲──────────────────────────────────┘
+                │ status() (polling 500 ms, en mémoire)
+┌───────────────┴──── Services ────────────────────┐
+│ ControllerService (thread 125 Hz, état global)   │
+│  ├── Engine (edges, modes, hold, analog)         │
+│  ├── RoutineExecutor (queue + thread actions)    │
+│  ├── ProfileStore / SettingsStore (TOML)         │
+│  ├── Database (SQLModel/SQLite)                  │
+│  └── GlobalHotkeyManager (pynput)                │
+└───────┬───────────────────────────┬──────────────┘
         │                           │
  PyGameGamepad (SDL2)        PynputDesktop (SendInput)
         │                           │
      manette                     souris/clavier Windows
 ```
+
+Les overlays (carré de mode, sélecteur de macros, clavier virtuel) sont des
+fenêtres Tk indépendantes, chacun sur son thread.
 
 ## Couches
 
@@ -33,21 +30,20 @@
   commandes, modèles de profil, maths du pointeur, machine à états `Engine`.
 - `inputs/` : adaptateurs matériels. `PyGameGamepad` (SDL2, index bruts →
   noms canoniques), `PynputDesktop`, `FakeDesktop`/`FakeGamepad` pour tests.
-- `services/` : orchestration, threads, persistance, fichiers TOML, hotkey.
-- `api/` : FastAPI, validation Pydantic, montage du build Vite.
-- `ui/` : fenêtre Pywebview, serveur uvicorn, secours CustomTkinter.
-- `frontend/` : SPA sans framework, routeur par hash, modules par page.
+- `services/` : orchestration, threads, persistance, fichiers TOML, hotkey,
+  verrou mono-instance.
+- `ui/` : fenêtre de contrôle CustomTkinter et overlays Tk (carré de mode,
+  sélecteur de macros, clavier virtuel).
 
 ## Threads et responsabilités
 
 | Thread | Rôle |
 |---|---|
-| principal | fenêtre Pywebview, cycle de vie |
-| `joyflow-api` | uvicorn |
+| principal | fenêtre de contrôle (boucle Tk), cycle de vie |
 | `joyflow-controller` | poll manette 125 Hz, `Engine.update()` |
 | `joyflow-actions` | exécution séquentielle des chaînes de boutons (`sleep` inclus) |
 | pynput listener | raccourci global |
-| UI web | requêtes HTTP, polling statut 1,5 s |
+| threads d'overlays | carré de mode, sélecteur de macros, clavier virtuel |
 
 Les mouvements analogiques sont exécutés **inline** dans le thread contrôleur
 (ils ont besoin du dernier vecteur à chaque tick). Les chaînes de boutons sont
@@ -72,18 +68,24 @@ mises en file pour qu'un `sleep` ne fige pas la manette.
 - Les opérations qui touchent le bureau restent courtes ; aucun appel externe
   n'est fait en tenant un verrou croisé moteur + service.
 
+## Instance unique
+
+Un seul contrôle souris/clavier doit être actif : `SingleInstanceLock` prend un
+verrou exclusif (`msvcrt.locking`) sur `data/joyflow.lock` pendant toute la vie
+du processus. Un second démarrage échoue avec un message explicite ; le verrou
+est libéré par l'OS même après un crash. `restart()` relance avec
+`--delay-start` et une fenêtre de réessai de 8 s.
+
 ## Points de substitution
 
 - Lecteur manette : implémenter `GamepadReader` et injecter via
   `build_context(gamepad_factory=...)`.
 - Backend souris/clavier : implémenter `DesktopInput` et injecter via
   `desktop_factory=...`.
-- UI : le backend ne sert que des fichiers statiques + JSON ; une autre UI peut
-  consommer l'API.
 - Base : `Database` isole SQLModel ; une autre base demanderait de réécrire
   cette classe et `services/context.py`.
 
 ## Décisions structurantes
 
-Voir [decisions.md](decisions.md) : pygame/SDL2, pynput, FastAPI + Pywebview,
+Voir [decisions.md](decisions.md) : pygame/SDL2, pynput, CustomTkinter,
 TOML lu vs réécrit, DSL de commandes, thread dédié, PyInstaller one-file.

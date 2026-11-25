@@ -121,7 +121,7 @@ def test_macro_picker_centers_cursor_and_warns_without_window(config):
     ctx = make_context(config, pad, desktop)
     ctx.controller.start()
     try:
-        # Tests run without a webview loop: the session is refused, but the
+        # Tests run without a GUI loop: the session is refused, but the
         # cursor is centered first and the unavailability is logged.
         assert ctx.controller.show_macro_picker() is False
         assert desktop.moves_absolute == [(960, 540)]

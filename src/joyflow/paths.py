@@ -18,7 +18,7 @@ def is_frozen() -> bool:
 
 
 def project_root() -> Path:
-    """Directory that owns ``data/`` and ``frontend/``.
+    """Directory that owns ``data/``.
 
     Frozen: directory containing ``Joyflow.exe``.
     Source: repository root (two levels above ``src/joyflow``).
@@ -34,14 +34,6 @@ def data_dir() -> Path:
     if override:
         return Path(override).expanduser().resolve()
     return project_root() / "data"
-
-
-def frontend_dist_dir() -> Path:
-    """Return the built frontend directory."""
-    if is_frozen():
-        bundle_root = Path(getattr(sys, "_MEIPASS", project_root()))
-        return bundle_root / "frontend"
-    return project_root() / "frontend" / "dist"
 
 
 def resources_dir() -> Path:

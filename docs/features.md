@@ -1,43 +1,40 @@
 # Fonctionnalités
 
-Noms précis utilisés dans le code (backend/frontend) et points d'entrée.
+Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 
-| Fonctionnalité | Nom code | Backend | Frontend |
+| Fonctionnalité | Nom code | Backend | Interface |
 |---|---|---|---|
-| Activation Joy | `joy_enabled`, `set_joy`, `toggle_joy` | `ControllerService`, `/api/joy` | pill header, hero dashboard |
-| Modes | `Engine.mode`, `profile.modes` | `domain/engine.py`, `/api/mode` | chips dashboard |
-| Modes oneshot | `ModeDef.behavior`, `[mode_options.*]` | `domain/profile.py`, `domain/engine.py` | badge oneshot page Actions |
+| Activation Joy | `joy_enabled`, `set_joy`, `toggle_joy` | `ControllerService` | commutateur de la fenêtre |
+| Modes | `Engine.mode`, `profile.modes` | `domain/engine.py` | label de la fenêtre, carré de mode |
+| Modes oneshot | `ModeDef.behavior`, `[mode_options.*]` | `domain/profile.py`, `domain/engine.py` | — |
 | Mode grille 3x3 | `ModeDef.grid`, `grid()`, `on_grid_pick`, `move_absolute` | `domain/engine.py`, `services/executor.py` | — |
-| Profils | `ProfileStore`, `ProfileDef` | `services/profile_store.py`, `/api/profiles` | `pages/profiles.js` |
-| Actions | `ActionDef` | `domain/profile.py`, `/api/actions` | `pages/actions.js` |
-| Commandes | `COMMANDS`, `CommandCall` | `domain/commands.py`, `/api/commands` | `pages/commands.js` |
-| Console dans l'Explorateur | `open_console`, `_explorer_folder` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | catalogue commandes |
-| Racine du site affiché | `open_root`, `root_url`, `_foreground_url` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | catalogue commandes |
-| Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | catalogue commandes |
-| Curseur analogique | `move`, `_apply_move` | `services/executor.py` | commandes |
-| Molette analogique | `scroll`, `_apply_scroll` | idem | commandes |
-| Flèches sur stick | `stick_arrows`, `_apply_stick_arrows` | `services/executor.py` | commandes |
-| Drag & drop | `drag`, `drag_active` | `_toggle_drag`, `release_all` | badge dashboard |
-| Mapping manette | `GamepadMapping`, `PyGameGamepad` | `inputs/gamepad.py`, `/api/gamepad` | `pages/gamepad.js` |
-| Gâchettes seuil | `trigger_threshold` | `Engine.update` | page Manette |
-| Hotkey global | `GlobalHotkeyManager` | `services/hotkeys.py` | champ paramètres |
-| Paramètres | `Settings`, `SettingsStore` | `/api/settings` | `pages/settings.js` |
-| Thème | `data-theme`, `applyAppearance` | `settings.ui.theme` | `styles/base.css`, header |
-| Taille police | `--font-base` | `settings.ui.font_size` | `applyAppearance`, stepper |
-| Vitesse curseur | `CursorSettings.speed` | `settings.cursor.speed` × `move()` | `pages/settings.js`, slider |
-| Ratio X/Y curseur | `CursorSettings.x_ratio` | `settings.cursor.x_ratio` × `target_x` de `move()` | `pages/settings.js`, slider |
-| Journal | `EventLog` | `services/database.py`, `/api/logs` | `pages/logs.js` |
-| Stats actions | `ActionStat` | `/api/stats` | dashboard |
-| Toasts | `showToast` | — | `ui/toast.js` |
-| Modales | `openModal`, `confirmDialog` | — | `ui/modal.js` |
-| Raccourcis onglets | `setupShortcuts` | — | `main.js` |
-| Menu mobile | `setMenuOpen`, `.main-nav.open` | — | `main.js`, CSS |
-| Fenêtre secours | `show_fallback_window` | — | CustomTkinter |
-| Carré de mode | `ModeOverlay`, `OverlaySettings` | `ui/overlay.py`, `/api/settings` | `pages/settings.js` |
-| Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py`, `/api/macros` | page Commandes |
-| Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py`, `routes/overlay.py` | — |
-| Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | catalogue commandes |
-| Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `routes/app.py`, `__main__._exit_from_command` | catalogue commandes |
+| Profils | `ProfileStore`, `ProfileDef` | `services/profile_store.py` | `data/<profil>/*.toml` |
+| Actions | `ActionDef` | `domain/profile.py` | `actions/*.toml` |
+| Commandes | `COMMANDS`, `CommandCall` | `domain/commands.py` | `commands.md` |
+| Console dans l'Explorateur | `open_console`, `_explorer_folder` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | — |
+| Racine du site affiché | `open_root`, `root_url`, `_foreground_url` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | — |
+| Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | — |
+| Curseur analogique | `move`, `_apply_move` | `services/executor.py` | — |
+| Molette analogique | `scroll`, `_apply_scroll` | idem | — |
+| Flèches sur stick | `stick_arrows`, `_apply_stick_arrows` | `services/executor.py` | — |
+| Drag & drop | `drag`, `drag_active` | `_toggle_drag`, `release_all` | — |
+| Mapping manette | `GamepadMapping`, `PyGameGamepad` | `inputs/gamepad.py` | `gamepad.toml` |
+| Gâchettes seuil | `trigger_threshold` | `Engine.update` | — |
+| Hotkey global | `GlobalHotkeyManager` | `services/hotkeys.py` | `[hotkeys]` de `settings.toml` |
+| Paramètres | `Settings`, `SettingsStore` | `data/settings.toml` | `refresh()` / redémarrage |
+| Thème fenêtre | `ctk.set_appearance_mode` | `settings.ui.theme` | `ui/window.py` |
+| Taille police fenêtre | `CTkFont` | `settings.ui.font_size` | `ui/window.py` |
+| Vitesse curseur | `CursorSettings.speed` | `settings.cursor.speed` × `move()` | `data/settings.toml` |
+| Ratio X/Y curseur | `CursorSettings.x_ratio` | `settings.cursor.x_ratio` × `target_x` de `move()` | `data/settings.toml` |
+| Journal | `EventLog` | `services/database.py` | `data/logs/joyflow.log`, DB |
+| Stats actions | `ActionStat` | `services/database.py` | DB (`action_stat`) |
+| Instance unique | `SingleInstanceLock` | `data/joyflow.lock` | — |
+| Fenêtre de contrôle | `JoyflowWindow`, `run_window` | `ui/window.py` | fenêtre principale |
+| Carré de mode | `ModeOverlay`, `OverlaySettings` | `ui/overlay.py` | `[overlay]` de `settings.toml` |
+| Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py` | `macros.toml` |
+| Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py` | — |
+| Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | — |
+| Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `__main__._exit_from_command` | — |
 
 ## Détails d'implémentation
 
@@ -50,21 +47,20 @@ actif (`overlay.labels[mode]`, sinon première lettre), positionnée
 `margin_x`/`margin_y` px du coin bas-droit de l'écran primaire (DPI-aware par
 thread). Un poll toutes les 300 ms lit `controller.status()` : mode, taille,
 marges, opacité (réduite à 40 % si Joy est désactivé) et couleurs sont
-réappliqués sans redémarrage ; `PUT /api/settings` pousse
-`overlay.apply_settings()` immédiatement. `WS_EX_NOACTIVATE`/`WS_EX_TOOLWINDOW`
+réappliquées sans redémarrage (édition du TOML + `refresh()`). `WS_EX_NOACTIVATE`/`WS_EX_TOOLWINDOW`
 évitent de voler le focus et l'entrée dans la barre des tâches.
 **`WS_EX_TRANSPARENT` (clics traversants) est volontairement écarté** : sous
 Windows il rend la fenêtre Tk entièrement invisible — le petit carré intercepte
 donc les clics dans sa zone. Échec de Tk/d'affichage : simple avertissement en
 journal, l'application tourne normalement. Ne pas confondre avec
-`services/overlay.py` (sélecteur de macros pywebview).
+`services/overlay.py` (sélecteur de macros).
 
 ### Activation Joy
 
 `Engine.enabled` est la source de vérité. `ControllerService.set_joy()` change
 l'état, journalise, et appelle `RoutineExecutor.release_all()` à la
-désactivation. Le header et le dashboard appellent `/api/joy` puis rafraîchissent
-`/api/status`. Le raccourci global et la commande `joy` passent par le même
+désactivation. Le commutateur de la fenêtre de contrôle appelle
+`set_joy()`. Le raccourci global et la commande `joy` passent par le même
 service.
 
 ### Modes
@@ -142,17 +138,20 @@ valides, centre le curseur (`_center_cursor`, écran primaire) puis
 `MacroPicker.open` affiche le panneau Tk de `ui/macro_overlay.py`
 (`MacroOverlayPanel`) : petite fenêtre sans bordure, toujours au premier
 plan, **centrée** sur l'écran et légèrement transparente (`-alpha` 0.88),
-dessinée sur un canvas (lignes de 10 blocs maximum, retour à la ligne forcé
-avant un bloc par `new_row = true` sur la macro). Possible
+dessinée sur un canvas (lignes de 10 blocs maximum par défaut, retour à la
+ligne forcé avant un bloc par `new_row = true` sur la macro). La géométrie
+est personnalisable dans `[macro_picker]` de `data/settings.toml`
+(`block_width`, `block_height`, `gap`, `columns`, `font_size`) ; les valeurs
+sont lues à chaque ouverture du
+panneau (`MacroPicker(settings_provider=...)`), donc une édition du TOML
+(+ `refresh()`) s'applique au prochain `macro()`. Possible
 uniquement quand le runtime est prêt (`window.py` appelle
-`picker.mark_loop_running()` via le callback de `webview.start`, donc
+`picker.mark_loop_running()` quand la boucle Tk démarre, donc
 `--headless` journalise un avertissement et continue). Un clic sur un bloc
 appelle `MacroPicker.select` (en processus, depuis le thread Tk) → la session
 est fermée, le panneau détruit, puis la macro est soumise à l'exécuteur comme
 action `macro:<nom>` (stats incluses) ; le coin ✕, Échap ou la perte de focus
-(clic ailleurs) appellent `MacroPicker.cancel`. Les routes
-`GET /api/overlay` / `POST /api/overlay/select` / `cancel` restent disponibles
-pour l'introspection et le pilotage à distance de la session.
+(clic ailleurs) appellent `MacroPicker.cancel`.
 `macro(name="x")` court-circuite le sélecteur et soumet directement la macro
 (`ControllerService.run_macro`). Ne pas confondre avec `ui/overlay.py`
 (carré de mode Tk) — même discipline de threads (Tcl libéré sur son thread).
@@ -166,12 +165,12 @@ perdre les petits mouvements à basse vitesse.
 
 **Arrêt instantané** : `smooth_velocity` renvoie 0 dès que la cible est 0
 (stick relâché) — l'accélération douce ne produit jamais de glisse finale.
-Le multiplicateur `settings.cursor.speed` (0.25–4.0, réglage UI « Vitesse du
-curseur ») s'applique à la vitesse `move()` de toutes les actions, via
+Le multiplicateur `settings.cursor.speed` (0.25–4.0, `[cursor]` de
+`data/settings.toml`) s'applique à la vitesse `move()` de toutes les actions, via
 `RoutineExecutor.set_cursor_speed` (rechargé par `on_settings_changed`).
 
 **Ratio largeur / hauteur** : `settings.cursor.x_ratio` (0.25–4.0, défaut 1.0,
-réglage UI « Ratio largeur / hauteur ») multiplie uniquement la vitesse cible
+`[cursor]` de `data/settings.toml`) multiplie uniquement la vitesse cible
 horizontale (`target_x`) avant le lissage. À 1.5, le curseur parcourt 1,5× plus
 de distance en largeur qu'en hauteur — utile sur un écran 16/9. La composante
 verticale reste inchangée (le paramètre `vertical_scale` de `move()` continue
@@ -184,8 +183,7 @@ fractionnaires restent cohérents par axe.
 ### Drag
 
 `RoutineExecutor` garde `_drag_active` et `_pressed_buttons`. Toute
-désactivation/déconnexion/erreur appelle `release_all()`. Le dashboard affiche
-`status.drag_active`.
+désactivation/déconnexion/erreur appelle `release_all()`.
 
 ### Manette en arrière-plan
 
@@ -201,13 +199,18 @@ axes/boutons bruts.
 
 Le dossier = identité. `profile.toml` décrit modes/description ;
 `actions/*.toml` les liaisons (`main.toml` est un fichier comme les autres) ;
-`gamepad.toml` le mapping. L'UI ne les écrit
+`gamepad.toml` le mapping. L'application ne les écrit
 jamais. Création = copie d'un profil existant, activation = rechargement +
 persistance de `settings.app.profile`.
 
-### UI
+### Fenêtre de contrôle
 
-SPA à routage hash (`#/accueil`, ...), modules `mount()`, polling statut global
-(1,5 s), polling manette 250 ms uniquement sur sa page, polling journal 6 s.
-`applyAppearance` propage thème et police. Les modales gèrent Échap, clic
-extérieur et piège de focus.
+Fenêtre CustomTkinter (`ui/window.py`) sur le thread principal : commutateur
+« Contrôle Joy » (appelle `set_joy`), mode courant, état manette (nom coloré
+vert/rouge), première erreur/avertissement du profil et bouton Quitter. Un
+`after()` toutes les 500 ms relit `controller.status()` (léger : un verrou +
+un dict) et rafraîchit les libellés, le commutateur étant protégé contre la
+boucle de signal. Thème (`[ui] theme`) et taille de police (`[ui] font_size`)
+viennent de `data/settings.toml`. Quand la boucle Tk démarre, la fenêtre
+appelle `mark_loop_running()` sur le sélecteur de macros et le clavier
+virtuel, qui autorisent alors leurs panneaux.

@@ -85,22 +85,6 @@ commands = ["quit()"]
 
 
 
-
-[[macro]]
-name = "text_macro"
-new_row = true
-commands = [
-    'text(value="text macro")',
-]
-
-[[macro]]
-name = "text_boo"
-commands = [
-    'text(value="text boo")',
-]
-
-
-
 # Contrôle de l'application elle-même.
 # `quit` ferme Joyflow : à n'utiliser que si tu peux le relancer
 # (par exemple via la macro `restart`).

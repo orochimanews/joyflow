@@ -504,7 +504,7 @@ def parse_commands(raw_commands: list[str]) -> tuple[list[CommandCall], list[str
 
 
 def command_catalog() -> list[dict[str, Any]]:
-    """Serialisable description of every command (used by the API/UI)."""
+    """Serialisable description of every command (used by the docs/tests)."""
     catalog: list[dict[str, Any]] = []
     for spec in COMMANDS.values():
         catalog.append(

@@ -1,4 +1,4 @@
-"""Shared pytest fixtures: isolated data dir, fake input backends, API client."""
+"""Shared pytest fixtures: isolated data dir, fake input backends."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from joyflow.api.http import create_app
 from joyflow.config import AppConfig
 from joyflow.inputs.desktop import FakeDesktop
 from joyflow.inputs.gamepad import FakeGamepad
@@ -45,16 +44,6 @@ def context(config: AppConfig, fake_desktop: FakeDesktop):
     yield ctx
     ctx.controller.stop()
     ctx.database.close()
-
-
-@pytest.fixture()
-def api_client(context):
-    from fastapi.testclient import TestClient
-
-    context.controller.start()
-    app = create_app(context)
-    with TestClient(app) as client:
-        yield client
 
 
 def wait_for(predicate, timeout: float = 3.0, interval: float = 0.01):

@@ -1,4 +1,11 @@
-"""Pywebview desktop window."""
+"""Small CustomTkinter main window.
+
+The window is a control panel, not a settings UI: a Joy on/off switch, the
+current mode, the gamepad state and a quit button. Every real setting lives
+in ``data/*.toml`` and is edited by hand (``refresh()`` reloads it live).
+Overlays (mode square, macro picker, virtual keyboard) are independent of
+this window and keep their own Tk threads.
+"""
 
 from __future__ import annotations
 
@@ -8,52 +15,188 @@ from typing import TYPE_CHECKING
 from joyflow.paths import project_root
 
 if TYPE_CHECKING:
-    from joyflow.services.keyboard import KeyboardOverlay
-    from joyflow.services.overlay import MacroPicker
+    from joyflow.services.context import AppContext
 
 LOGGER = logging.getLogger("joyflow.window")
 
+_POLL_MS = 500  # status refresh period; the controller status is cheap
+
 
 def app_icon_path() -> str | None:
-    """Return the Windows .ico used by the window (PNG is not accepted)."""
+    """Return the Windows .ico usable by Tk (PNG is not accepted)."""
     candidate = project_root() / "assets" / "icon.ico"
     return str(candidate) if candidate.exists() else None
 
 
-def run_window(
-    url: str,
-    *,
-    debug: bool = False,
-    picker: MacroPicker | None = None,
-    keyboard: KeyboardOverlay | None = None,
-) -> None:
-    """Open the main window (blocking until the user closes it)."""
-    import webview
+class JoyflowWindow:
+    """Compact control window; ``run()`` blocks until the user closes it."""
 
-    LOGGER.info("Opening desktop window at %s", url)
-    webview.create_window(
-        "Joyflow",
-        url,
-        width=1180,
-        height=820,
-        min_size=(880, 600),
-        background_color="#12151c",
-        text_select=False,
-        zoomable=True,
-    )
-    icon = app_icon_path()
+    def __init__(self, context: AppContext) -> None:
+        self._context = context
+        self._closing = False
+        self._updating_switch = False
 
-    def _on_loop_ready() -> None:
+    # -- lifecycle -----------------------------------------------------
+    def run(self) -> None:
+        """Open the window and block until it is closed."""
+        import customtkinter as ctk
+
+        settings = self._context.settings_store.get()
+        ctk.set_appearance_mode(settings.ui.theme)
+        ctk.set_default_color_theme("green")
+
+        root = ctk.CTk()
+        self._root = root
+        root.title("Joyflow")
+        root.geometry("380x280")
+        root.minsize(340, 240)
+        root.resizable(True, True)
+        icon = app_icon_path()
+        if icon:
+            try:
+                root.iconbitmap(icon)
+            except Exception:  # noqa: BLE001 - cosmetic only
+                LOGGER.debug("Unable to set the window icon", exc_info=True)
+        root.protocol("WM_DELETE_WINDOW", self._request_close)
+
+        base_font = ctk.CTkFont(size=settings.ui.font_size)
+        title_font = ctk.CTkFont(size=settings.ui.font_size + 5, weight="bold")
+
+        frame = ctk.CTkFrame(root, corner_radius=10)
+        frame.pack(fill="both", expand=True, padx=12, pady=12)
+
+        header = ctk.CTkFrame(frame, fg_color="transparent")
+        header.pack(fill="x", padx=14, pady=(12, 6))
+        ctk.CTkLabel(header, text="Joyflow", font=title_font).pack(side="left")
+        self._profile_label = ctk.CTkLabel(
+            header,
+            text="",
+            font=base_font,
+            text_color="#8a93a5",
+        )
+        self._profile_label.pack(side="right")
+
+        self._joy_switch = ctk.CTkSwitch(
+            frame,
+            text="Contrôle Joy",
+            font=base_font,
+            command=self._on_toggle_joy,
+        )
+        self._joy_switch.pack(anchor="w", padx=14, pady=(8, 4))
+
+        rows = ctk.CTkFrame(frame, fg_color="transparent")
+        rows.pack(fill="x", padx=14, pady=(8, 4))
+
+        ctk.CTkLabel(rows, text="Mode", font=base_font, text_color="#8a93a5").grid(
+            row=0, column=0, sticky="w", pady=2
+        )
+        self._mode_label = ctk.CTkLabel(
+            rows, text="—", font=base_font, text_color="#e7ecf3"
+        )
+        self._mode_label.grid(row=0, column=1, sticky="w", padx=(16, 0), pady=2)
+
+        ctk.CTkLabel(rows, text="Manette", font=base_font, text_color="#8a93a5").grid(
+            row=1, column=0, sticky="w", pady=2
+        )
+        self._gamepad_label = ctk.CTkLabel(
+            rows, text="—", font=base_font, text_color="#e7ecf3"
+        )
+        self._gamepad_label.grid(row=1, column=1, sticky="w", padx=(16, 0), pady=2)
+
+        self._warning_label = ctk.CTkLabel(
+            frame,
+            text="",
+            font=ctk.CTkFont(size=max(10, settings.ui.font_size - 2)),
+            text_color="#e0a63f",
+            wraplength=330,
+            justify="left",
+            anchor="w",
+        )
+        self._warning_label.pack(fill="x", padx=14, pady=(2, 4))
+
+        quit_button = ctk.CTkButton(
+            frame,
+            text="Quitter",
+            command=self._request_close,
+            width=120,
+            fg_color="#39404f",
+            hover_color="#4a5263",
+        )
+        quit_button.pack(anchor="e", padx=14, pady=(4, 12))
+
         # The GUI loop is up: runtime overlays (macro picker, virtual
-        # keyboard) may now open.
-        if picker is not None:
-            picker.mark_loop_running()
-        if keyboard is not None:
-            keyboard.mark_loop_running()
+        # keyboard) may now open, replacing the former ``webview.start`` hook.
+        root.after(50, self._mark_ready)
+        self._refresh_status()
+        self._schedule_poll()
+        LOGGER.info("Opening the main window")
+        root.mainloop()
+        self._root = None
 
-    webview.start(
-        _on_loop_ready,
-        debug=debug,
-        private_mode=False,
-        icon=icon,
-    )
+    # -- callbacks -----------------------------------------------------
+    def _mark_ready(self) -> None:
+        controller = self._context.controller
+        controller.macro_picker.mark_loop_running()
+        controller.keyboard_overlay.mark_loop_running()
+
+    def _on_toggle_joy(self) -> None:
+        if self._updating_switch:
+            return
+        controller = self._context.controller
+        controller.set_joy(not controller.status()["joy_enabled"])
+
+    def _request_close(self) -> None:
+        self._closing = True
+        if self._root is not None:
+            self._root.destroy()
+
+    # -- status polling --------------------------------------------------
+    def _schedule_poll(self) -> None:
+        if self._closing or self._root is None:
+            return
+        self._root.after(_POLL_MS, self._poll)
+
+    def _poll(self) -> None:
+        if self._closing or self._root is None:
+            return
+        try:
+            self._refresh_status()
+        except Exception:  # noqa: BLE001 - a failed refresh must not kill the loop
+            LOGGER.exception("Status refresh failed")
+        self._schedule_poll()
+
+    def _refresh_status(self) -> None:
+        status = self._context.controller.status()
+        joy_enabled = bool(status["joy_enabled"])
+
+        self._updating_switch = True
+        try:
+            if joy_enabled:
+                self._joy_switch.select()
+            else:
+                self._joy_switch.deselect()
+        finally:
+            self._updating_switch = False
+
+        mode = status["mode"] or "—"
+        self._mode_label.configure(
+            text=mode,
+            text_color="#e7ecf3" if joy_enabled else "#8a93a5",
+        )
+        gamepad = status["gamepad"]
+        connected = bool(gamepad.get("connected"))
+        self._gamepad_label.configure(
+            text=str(gamepad.get("name") or "—"),
+            text_color="#54d66a" if connected else "#e06a5a",
+        )
+        self._profile_label.configure(text=status["profile"] or "—")
+
+        warnings = list(status.get("config_warnings") or [])
+        errors = list(status.get("config_errors") or [])
+        warning = errors[0] if errors else (warnings[0] if warnings else "")
+        self._warning_label.configure(text=warning)
+
+
+def run_window(context: AppContext) -> None:
+    """Open the main window (blocking until the user closes it)."""
+    JoyflowWindow(context).run()

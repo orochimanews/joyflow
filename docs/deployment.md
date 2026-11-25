@@ -6,34 +6,31 @@
 .\deploy.bat
 ```
 
-Par défaut le build est **incrémental** : chaque étape est sautée si ses
-entrées sont plus anciennes que sa sortie (comparaison de dates via
-`scripts/uptodate.ps1`). Si rien n'a changé, le build complet prend ~2 s.
+Par défaut le build est **incrémental** : l'étape PyInstaller est sautée si
+les sources sont plus anciennes que l'exe (comparaison de dates via
+`scripts/uptodate.ps1`).
 
 ```powershell
-.\deploy.bat       # incrémental : reconstruit seulement ce qui a changé
-.\deploy.bat full  # force tout : build frontend + PyInstaller avec cache nettoyé
+.\deploy.bat       # incrémental : ne reconstruit que si nécessaire
+.\deploy.bat full  # force tout : cache PyInstaller nettoyé
 ```
 
 Étapes (mode incrémental) :
 
 1. `uv sync` (dépendances Python)
-2. `pnpm install` si nécessaire
-3. `pnpm build` (UI → `frontend/dist`) si `frontend/src` a changé
-4. `pyinstaller --noconfirm joyflow.spec` → `dist/Joyflow.exe` si `src/`,
-   `assets/`, `frontend/dist` ou le spec ont changé (le cache `build/` est
-   conservé, ce qui accélère la ré-analyse)
-5. copie de l'exe à la racine : `Joyflow.exe`
-6. création du raccourci racine `Joyflow.lnk` (PowerShell/WScript)
+2. `pyinstaller --noconfirm joyflow.spec` → `dist/Joyflow.exe` si `src/`,
+   `assets/` ou le spec ont changé (le cache `build/` est conservé, ce qui
+   accélère la ré-analyse)
+3. copie de l'exe à la racine : `Joyflow.exe`
+4. création du raccourci racine `Joyflow.lnk` (PowerShell/WScript)
 
-Le mode `full` reproduit l'ancien comportement : build frontend forcé,
-suppression de `build/` et `dist/`, puis `pyinstaller --clean`. À utiliser si
-un build incrémental donne un exe suspect.
+Le mode `full` supprime `build/` et `dist/`, puis lance
+`pyinstaller --clean`. À utiliser si un build incrémental donne un exe suspect.
 
-L'exe est **one-file** : il embarque Python, l'UI compilée, les ressources
-par défaut et l'icône. Au premier lancement, il utilise `<racine>/data` (donc
-les mêmes profils que la version dev) et copie `afirst` depuis ses ressources
-si le dossier est vide.
+L'exe est **one-file** : il embarque Python, la fenêtre CustomTkinter, les
+ressources par défaut et l'icône. Au premier lancement, il utilise
+`<racine>/data` (donc les mêmes profils que la version dev) et copie `afirst`
+depuis ses ressources si le dossier est vide.
 
 ## Structure après build
 
@@ -52,20 +49,17 @@ l'exe sur une autre machine, copie aussi `data/` ou laisse-le se recréer.
 
 `scripts/make_icon.py` génère :
 
-- `assets/icon.png` (fenêtre, branding)
-- `assets/icon.ico` (exe + raccourci)
-- `frontend/public/icon.png` (favicon, copié dans `dist`)
+- `assets/icon.png` (branding)
+- `assets/icon.ico` (exe, fenêtre, raccourci)
 
 Le script est déterministe (Pillow). Relance-le après une modification, puis
 reconstruis.
 
-## Spécificités Pywebview
+## Spécificités du bundle
 
-- Windows 11 possède WebView2 ; sinon installe le runtime Evergreen.
-- Le spec inclut les hooks `webview`, `pythonnet`, `clr_loader`, `pynput` et
-  `uvicorn`.
-- En cas d'échec de la fenêtre, le mode de secours CustomTkinter propose
-  l'ouverture dans le navigateur : l'API reste utilisable.
+- Le spec inclut les hooks `pynput` et `tkinter`.
+- La fenêtre de contrôle et les overlays utilisent Tk : rien de plus à
+  installer (pas de WebView2, pas de navigateur).
 - Pas de signature de code : SmartScreen peut afficher un avertissement.
   « Informations complémentaires » → « Exécuter quand même » pour un build
   personnel.
@@ -81,14 +75,13 @@ reconstruis.
 ## Vérification post-build
 
 ```powershell
-.\Joyflow.exe --headless --port 8804 --no-hotkeys
-curl http://127.0.0.1:8804/api/health
+.\Joyflow.exe --headless --no-hotkeys --no-overlay
 ```
 
-L'exe est compilé sans console : les messages `--version` ne s'affichent pas
-dans un terminal. Utilise le journal `data/logs/joyflow.log` et l'API pour
-diagnostiquer. Les builds sans console n'ont pas de `sys.stdout`/`sys.stderr` ;
+Le processus doit rester actif avec la manette branchée ; le journal
+`data/logs/joyflow.log` montre le démarrage du contrôleur. L'exe est compilé
+sans console : les messages `--version` ne s'affichent pas dans un terminal.
+Les builds sans console n'ont pas de `sys.stdout`/`sys.stderr` ;
 `joyflow.logging_setup.ensure_standard_streams()` les redirige vers
-`os.devnull` pour qu'uvicorn puisse démarrer. Ferme ensuite l'instance de test
-(Ctrl+C si console, ou `taskkill /PID <pid> /T /F`). Si l'UI est blanche, ouvre
-le log et vérifie le chemin `frontend` dans le bundle.
+`os.devnull`. Ferme ensuite l'instance de test (`taskkill /PID <pid> /T /F`)
+et vérifie que `data/joyflow.lock` a bien été libéré au redémarrage.

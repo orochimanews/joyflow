@@ -47,7 +47,6 @@ def test_open_without_ready_runtime_is_rejected():
     assert picker.open((macro("a"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is False
     assert picker.is_open is False
     assert panels == []
-    assert picker.state() == {"open": False, "profile": "", "macros": []}
 
 
 def test_open_builds_the_overlay_request():
@@ -59,7 +58,7 @@ def test_open_builds_the_overlay_request():
     request = panels[0].request
     assert request.profile == "afirst"
     assert [item.name for item in request.macros] == ["a"]
-    assert picker.state()["open"] is True
+    assert picker.is_open is True
     # The panel callbacks report back into the session.
     request.on_pick("a")
     assert picked == ["a"]
@@ -71,6 +70,33 @@ def test_open_starts_the_overlay_exactly_once():
     assert picker.open((macro("a"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is True
     assert panels[0].started == 1
     assert panels[0].closed is False
+
+
+def test_open_carries_the_current_macro_picker_layout():
+    """The [macro_picker] settings snapshot reaches the panel factory."""
+    from joyflow.domain.settings import MacroPickerSettings, Settings
+
+    settings = Settings.model_validate({"macro_picker": {"block_width": 240, "columns": 5}})
+
+    def provider() -> Settings:
+        return settings
+
+    panels: list[FakePanel] = []
+
+    def factory(request: OverlayRequest) -> FakePanel:
+        panel = FakePanel(request=request)
+        panels.append(panel)
+        return panel
+
+    picker = MacroPicker(window_factory=factory, settings_provider=provider)
+    picker.mark_loop_running()
+    assert picker.open((macro("a"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is True
+    assert panels[0].request.layout == MacroPickerSettings(block_width=240, columns=5)
+
+    # Without a provider the layout stays None: the panel uses its defaults.
+    picker2, panels2 = make_picker()
+    assert picker2.open((macro("a"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is True
+    assert panels2[0].request.layout is None
 
 
 def test_open_twice_is_rejected_until_closed():

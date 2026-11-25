@@ -1,8 +1,8 @@
 """Controller service: owns the polling thread, profile and Joy state.
 
-The service is the single mutation point used by the HTTP API and by commands
-(mode/profile switches). The engine itself is kept pure; this class adds
-threading, persistence, logging and device lifecycle.
+The service is the single mutation point used by the control window and by
+commands (mode/profile switches). The engine itself is kept pure; this class
+adds threading, persistence, logging and device lifecycle.
 """
 
 from __future__ import annotations
@@ -78,7 +78,9 @@ class ControllerService:
             self._last_error = f"Contrôle du bureau indisponible : {exc}"
         self._desktop = desktop
 
-        self._picker = MacroPicker()
+        # The picker reads the [macro_picker] settings at each open, so
+        # edits in data/settings.toml apply to the next macro() command.
+        self._picker = MacroPicker(settings_provider=self._settings_store.get)
         self._keyboard = KeyboardOverlay(
             on_closed=lambda: self._record("info", "keyboard", "Clavier virtuel masqué"),
             # When the panel shows, the pointer is moved to its middle: the
@@ -396,41 +398,6 @@ class ControllerService:
             "hotkey": {
                 "configured": self._hotkeys.current,
                 "error": self._hotkeys.last_error,
-            },
-        }
-
-    def gamepad_snapshot(self) -> dict:
-        if self._gamepad is None:
-            return {"connected": False, "name": "Aucune manette", "buttons": [], "axes": [], "hat": [0, 0]}
-        return self._gamepad.raw_snapshot()
-
-    def profile_detail(self) -> dict | None:
-        with self._lock:
-            profile = self._profile
-        if profile is None:
-            return None
-        return {
-            "name": profile.name,
-            "description": profile.description,
-            "default_mode": profile.default_mode,
-            "modes": list(profile.modes),
-            "mode_options": {
-                definition.name: {
-                    "behavior": definition.behavior,
-                    "grid": definition.grid,
-                    "stick": definition.stick,
-                    "threshold": definition.threshold,
-                }
-                for definition in profile.mode_defs
-            },
-            "errors": list(profile.errors),
-            "warnings": list(profile.warnings),
-            "mapping": {
-                "device_index": profile.mapping.device_index,
-                "device_name": profile.mapping.device_name,
-                "buttons": dict(profile.mapping.buttons),
-                "axes": dict(profile.mapping.axes),
-                "hat_index": profile.mapping.hat_index,
             },
         }
 

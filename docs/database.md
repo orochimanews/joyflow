@@ -15,11 +15,10 @@ zéro documentée.
 | `created_at` | DATETIME | UTC, indexé |
 | `level` | TEXT | `debug`, `info`, `warning`, `error` |
 | `category` | TEXT | `app`, `joy`, `profile`, `mode`, `actions`, `engine`, `settings`... |
-| `message` | TEXT | message lisible (français UI) |
+| `message` | TEXT | message lisible (français) |
 | `detail` | TEXT NULL | contexte, liste d'erreurs |
 
-Écrit par `Database.log_event()`. L'API renvoie les dates en UTC ISO ; le front
-les convertit dans le fuseau local via `Intl.DateTimeFormat`.
+Écrit par `Database.log_event()`. Les dates sont stockées en UTC.
 
 ### `action_stat`
 
@@ -36,7 +35,7 @@ Incrémenté par `RoutineExecutor.submit()` via le callback
 ## Accès concurrents
 
 - `check_same_thread=False` + `threading.Lock` pour les écritures.
-- WAL activé au démarrage (lectures UI pendant les écritures).
+- WAL activé au démarrage (lectures pendant les écritures).
 - Chaque opération ouvre une session courte.
 - Une erreur d'écriture est journalisée mais ne casse jamais le moteur.
 

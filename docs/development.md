@@ -4,7 +4,6 @@
 
 ```powershell
 uv sync
-pnpm install --dir frontend
 Copy-Item .env.example .env   # si absent
 ```
 
@@ -17,56 +16,39 @@ est requis ; uv choisit une version compatible.
 .\dev.bat
 ```
 
-`dev.bat` ouvre **un seul terminal** : Vite y démarre, puis la fenêtre Joyflow
-s'ouvre. Fermer la fenêtre arrête Joyflow et Vite, et le terminal se ferme
-avec eux. Aucune fenêtre DevTools n'est ouverte par défaut.
+`dev.bat` synchronise les dépendances puis ouvre la fenêtre de contrôle
+Joyflow. Fermer la fenêtre arrête Joyflow et le terminal se ferme avec elle.
 
-Pour déboguer l'interface, relance avec `--devtools` :
-
-```powershell
-uv run python -m joyflow --dev --devtools
-```
-
-ou deux terminaux, manuellement :
+Pour lancer sans la fenêtre (moteur seul, utile pour les tests) :
 
 ```powershell
-pnpm --dir frontend dev
-uv run python -m joyflow --dev
+uv run python -m joyflow --headless --no-hotkeys
 ```
-
-Le mode `--dev` charge Vite (HMR). Sans `--dev`, l'app sert
-`frontend/dist` (à construire avec `pnpm build`). La fenêtre s'ouvre via
-Pywebview ; en cas d'échec, une fenêtre CustomTkinter propose le navigateur.
 
 ### Drapeaux CLI
 
 | Drapeau | Effet |
 |---|---|
-| `--dev` | charge `JOYFLOW_DEV_URL` (Vite) avec attente de 6 s |
-| `--devtools` | ouvre la fenêtre avec les outils de développement |
-| `--headless`, `--api-only` | pas de fenêtre |
-| `--port N` / `--host` | surcharge `.env` |
+| `--headless` | pas de fenêtre de contrôle (le carré de mode s'affiche quand même) |
 | `--no-hotkeys` | ne pas enregistrer le raccourci global |
+| `--no-overlay` | ne pas afficher le carré de mode |
 | `--version` | version |
 
 ## Variables d'environnement
 
 | Clé | Défaut | Rôle |
 |---|---|---|
-| `JOYFLOW_HOST` | `127.0.0.1` | écoute API |
-| `JOYFLOW_PORT` | `8765` | port API/UI |
 | `JOYFLOW_ENV` | `development` | dev/production |
 | `JOYFLOW_LOG_LEVEL` | `INFO` | logs console/fichier |
 | `JOYFLOW_DATA_DIR` | `<racine>/data` | dossier données (tests) |
-| `JOYFLOW_DEV_URL` | `http://127.0.0.1:5173` | Vite |
-| `JOYFLOW_OPEN_WINDOW` | `1` | fenêtre ou API seule |
+| `JOYFLOW_OPEN_WINDOW` | `1` | fenêtre de contrôle ou moteur seul |
 | `JOYFLOW_TICK_HZ` | `125` | fréquence moteur (30..250) |
 
-Une instance existante sur le port fait échouer le démarrage avec un message
-explicite (pas de double contrôleur). Pour tester en parallèle :
+Une instance déjà lancée fait échouer le démarrage avec un message explicite
+(verrou `data/joyflow.lock`), pas de double contrôleur. Pour tester en
+parallèle, utilise un `JOYFLOW_DATA_DIR` différent :
 
 ```powershell
-$env:JOYFLOW_PORT="8799"
 $env:JOYFLOW_DATA_DIR="$env:TEMP\joyflow-test"
 uv run python -m joyflow --headless --no-hotkeys
 ```
@@ -83,15 +65,13 @@ La suite n'envoie aucune entrée réelle : `FakeDesktop`, `FakeGamepad`, dossier
 data temporaire, hotkeys désactivés. Les tests d'intégration démarrent un vrai
 thread contrôleur (125 Hz) avec ces faux périphériques.
 
-## Frontend
+## Fenêtre et UI
 
-- Modules par page : `frontend/src/pages/*.js`, export `mount(root)` et retour
-  d'une fonction de nettoyage.
-- `frontend/src/lib/dom.js` construit le DOM sans innerHTML de contenu.
-- Thème : variables CSS dans `styles/base.css`, attribut `data-theme`.
-- Taille de police : variable `--font-base`, appliquée par `applyAppearance`.
-- Pas de framework, pas de build complexe. Vite fait le bundling.
-- Toujours vérifier `pnpm build` après une modification UI.
+- `ui/window.py` : fenêtre de contrôle CustomTkinter (commutateur Joy, mode
+  courant, état manette). Polling `after()` 500 ms, aucun thread dédié.
+- Les réglages se font **uniquement** dans `data/*.toml` ; `refresh()`
+  recharge le profil et les réglages à chaud.
+- Thème et taille de police de la fenêtre : `[ui]` dans `data/settings.toml`.
 
 ## Pièges connus
 
@@ -105,12 +85,9 @@ thread contrôleur (125 Hz) avec ces faux périphériques.
   brut (axes/boutons) exposé par SDL. Ne force pas XInput sans revoir
   `gamepad.toml` ; `scripts/gamepad_focus_probe.py` aide à diagnostiquer un
   problème de lecture en arrière-plan.
-- Vite doit écouter sur `127.0.0.1` (voir `frontend/vite.config.js`) : avec
-  `localhost`, Windows résout parfois `::1` et l'app, qui sonde
-  `http://127.0.0.1:5173`, attend puis retombe sur l'UI compilée.
-- `scripts/dev.ps1` démarre Vite dans le terminal courant et le tue quand
-  Joyflow se ferme. Si un Vite orphelin occupe encore 5173, le script le
-  réutilise s'il répond, sinon affiche l'erreur de port.
+- Tk et les threads : chaque overlay crée son propre `Tk()` sur son thread ;
+  la fenêtre principale vit sur le thread principal. Ne crée jamais de widget
+  depuis un autre thread.
 - `pynput` et les hotkeys doivent être testés avec un vrai bureau ; les tests
   CI ne peuvent pas valider l'injection Windows.
 - Ne jamais appeler `pygame` depuis plusieurs threads.

@@ -1,6 +1,6 @@
 # Joyflow application settings.
-# This file is rewritten by the app when you press Save in the UI.
-# You can still edit it by hand while Joyflow is stopped.
+# Edit by hand while Joyflow is stopped, then run the refresh() command
+# (or restart) to apply. The app rewrites it on a profile switch.
 
 [ui]
 theme = "dark"       # "dark" or "light"
@@ -26,10 +26,18 @@ toggle_joy = "<ctrl>+<alt>+j"
 [overlay]
 # Petit carré de mode, coin bas-droit de l'écran primaire.
 enabled = true
-size = 20           # côté du carré en px (12 à 160)
-margin_x = 20       # distance en px depuis le bord DROIT de l'écran
-margin_y = 70       # distance en px depuis le bord BAS (au-dessus de la barre des tâches)
+size = 24          # côté du carré en px (12 à 160)
+margin_x = 30       # distance en px depuis le bord DROIT de l'écran
+margin_y = 80       # distance en px depuis le bord BAS (au-dessus de la barre des tâches)
 opacity = 100       # 20 à 100
 background = "#1dbf3b"    # haut du dégradé (vert Xbox)
 background_to = "#0a5a14" # bas du dégradé (vert profond)
 text_color = "#ffffff"
+
+[macro_picker]
+# Sélecteur de macros affiché par la commande macro() (panneau centré).
+block_width = 110   # largeur d'un bloc (60 à 320 px)
+block_height = 50   # hauteur d'un bloc (24 à 96 px)
+gap = 10            # espace entre les blocs (0 à 48 px)
+columns = 5        # colonnes max par ligne (1 à 14)
+font_size = 12      # taille du texte des blocs (7 à 20)

@@ -1,8 +1,8 @@
 """User settings model (data/settings.toml).
 
-Only settings that are actually wired to behaviour live here. The web UI
-rewrites this file when the user saves; the TOML is still editable by hand
-while the app is stopped.
+Only settings that are actually wired to behaviour live here. The app
+rewrites this file on a profile switch; edit it by hand while the app is
+stopped, then run the ``refresh()`` command (or restart) to apply changes.
 """
 
 from __future__ import annotations
@@ -69,12 +69,25 @@ class OverlaySettings(BaseModel):
         return cleaned
 
 
+class MacroPickerSettings(BaseModel):
+    """Layout of the macro picker panel shown by the ``macro()`` command."""
+
+    # Block size and spacing in px; blocks flow on rows capped at ``columns``.
+    block_width: int = Field(default=110, ge=60, le=320)
+    block_height: int = Field(default=32, ge=24, le=96)
+    gap: int = Field(default=10, ge=0, le=48)
+    columns: int = Field(default=10, ge=1, le=14)
+    # Font size (Tk points) of the block labels.
+    font_size: int = Field(default=10, ge=7, le=20)
+
+
 class Settings(BaseModel):
     ui: UISettings = Field(default_factory=UISettings)
     app: AppSettings = Field(default_factory=AppSettings)
     cursor: CursorSettings = Field(default_factory=CursorSettings)
     hotkeys: HotkeySettings = Field(default_factory=HotkeySettings)
     overlay: OverlaySettings = Field(default_factory=OverlaySettings)
+    macro_picker: MacroPickerSettings = Field(default_factory=MacroPickerSettings)
 
     @field_validator("app")
     @classmethod

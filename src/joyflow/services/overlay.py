@@ -8,7 +8,7 @@ Escape or clicking outside the panel cancels.
 
 The panel is only created when the app runtime is ready (desktop mode,
 flagged by ``ui.window``); headless runs report "unavailable" instead. The
-webview/Tk dependency is injected through a factory so the session logic
+Tk dependency is injected through a factory so the session logic
 stays testable.
 """
 
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from joyflow.domain.profile import MacroDef
+from joyflow.domain.settings import MacroPickerSettings, Settings
 
 LOGGER = logging.getLogger("joyflow.overlay")
 
@@ -45,6 +46,7 @@ class OverlayRequest:
     profile: str
     on_pick: Callable[[str], None]
     on_cancel: Callable[[], None]
+    layout: MacroPickerSettings | None = None
 
 
 @dataclass(frozen=True)
@@ -59,13 +61,18 @@ class MacroPicker:
     """Thread-safe controller of the macro picker overlay panel.
 
     ``open`` is called by the executor worker thread, ``select``/``cancel``
-    come from the local HTTP API or from the panel callbacks (Tk thread);
-    every path goes through the same lock and drops the session before
-    dismissing the window.
+    come from the panel callbacks (Tk thread); every path goes through the
+    same lock and drops the session before dismissing the window.
     """
 
-    def __init__(self, *, window_factory: OverlayFactory | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        window_factory: OverlayFactory | None = None,
+        settings_provider: Callable[[], Settings] | None = None,
+    ) -> None:
         self._window_factory = window_factory or self._tk_overlay_factory
+        self._settings_provider = settings_provider
         self._lock = threading.RLock()
         self._session: _Session | None = None
         self._window: Any | None = None
@@ -112,6 +119,13 @@ class MacroPicker:
                 profile=self._session.profile,
                 on_pick=self.select,
                 on_cancel=self.cancel,
+                # Current layout at open time: settings saved in the UI apply
+                # to the next ``macro()`` without any live-update plumbing.
+                layout=(
+                    self._settings_provider().macro_picker
+                    if self._settings_provider is not None
+                    else None
+                ),
             )
             try:
                 self._window = self._window_factory(request)
@@ -159,21 +173,6 @@ class MacroPicker:
         self._run_callback("cancel", session.on_cancel)
         return True
 
-    def state(self) -> dict[str, Any]:
-        """Current session payload, served to ``GET /api/overlay``."""
-        with self._lock:
-            session = self._session
-        if session is None:
-            return {"open": False, "profile": "", "macros": []}
-        return {
-            "open": True,
-            "profile": session.profile,
-            "macros": [
-                {"name": macro.name, "label": macro.display_name}
-                for macro in session.macros
-            ],
-        }
-
     # -- internals -----------------------------------------------------
     def _take_session(self) -> tuple[_Session | None, Any | None]:
         with self._lock:
@@ -209,6 +208,7 @@ class MacroPicker:
             request.profile,
             on_pick=request.on_pick,
             on_cancel=request.on_cancel,
+            layout=request.layout,
         )
 
 

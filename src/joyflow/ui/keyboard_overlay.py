@@ -86,7 +86,7 @@ MAX_KEY_LABEL = 12
 
 _POLL_MS = 40
 
-# Palette matching the web UI and the other overlays.
+# Palette shared with the other overlays.
 _BG = "#0b0e14"
 _BORDER = "#2c3446"
 _BLOCK = "#161b26"

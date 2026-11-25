@@ -85,6 +85,23 @@ def test_cursor_x_ratio_persists_and_validates(tmp_path):
     assert store.get().cursor.x_ratio == 1.5
 
 
+def test_macro_picker_layout_persists_and_validates(tmp_path):
+    store = SettingsStore(tmp_path / "settings.toml")
+    store.load()
+    assert store.get().macro_picker.block_width == 110
+
+    updated = store.update({"macro_picker": {"block_width": 220, "columns": 6}})
+    assert updated.macro_picker.block_width == 220
+    assert updated.macro_picker.columns == 6
+    assert updated.macro_picker.block_height == 32  # untouched default
+    reloaded = SettingsStore(tmp_path / "settings.toml").load()
+    assert reloaded.macro_picker.block_width == 220
+    assert reloaded.macro_picker.columns == 6
+
+    with pytest.raises(ValidationError):
+        store.update({"macro_picker": {"columns": 99}})
+
+
 def test_invalid_toml_falls_back_to_defaults(tmp_path):
     path = tmp_path / "settings.toml"
     path.write_text("this is not toml = [", encoding="utf-8")

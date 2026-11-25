@@ -24,7 +24,7 @@ ExitHandler = Callable[[bool], None]
 
 
 class AppExitManager:
-    """Bridge between commands/API routes and the main entry point."""
+    """Bridge between the executor commands and the main entry point."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

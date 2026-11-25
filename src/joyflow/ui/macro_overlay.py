@@ -21,25 +21,25 @@ import threading
 from collections.abc import Callable
 
 from joyflow.domain.profile import MacroDef
+from joyflow.domain.settings import MacroPickerSettings
 
 LOGGER = logging.getLogger("joyflow.ui.macro_overlay")
 
 _OPACITY = 0.88  # "un petit peu transparent": readable, barely hides the screen
 
-# Layout (canvas coordinates). One block = a single name line, centered.
-# Blocks flow on visual rows capped at ``_MAX_COLS``; a macro marked
-# ``new_row`` in the TOML profile forces a wrap before its block.
-_BLOCK_W = 110
-_BLOCK_H = 32
-_GAP = 10
+# Default layout (canvas coordinates), mirroring ``MacroPickerSettings``:
+# one block = a single name line, centered. Blocks flow on visual rows capped
+# at ``columns``; a macro marked ``new_row`` in the TOML profile forces a wrap
+# before its block. Everything is overridable from ``data/settings.toml``
+# (``[macro_picker]``) — the panel takes a ``layout`` argument.
+_DEFAULT_LAYOUT = MacroPickerSettings()
 _TITLE_H = 34
 _PAD = 14
-_MAX_COLS = 10
 _CLOSE_SIZE = 22
 
 _POLL_MS = 40
 
-# Palette matching the web UI (palette of the Joyflow pages).
+# Palette of the Joyflow overlays.
 _BG = "#0b0e14"
 _BORDER = "#2c3446"
 _BLOCK = "#161b26"
@@ -49,10 +49,14 @@ _TEXT = "#e7ecf3"
 _MUTED = "#8b94a7"
 
 
-def layout_rows(count: int, breaks: frozenset[int] = frozenset()) -> tuple[tuple[int, ...], ...]:
+def layout_rows(
+    count: int,
+    breaks: frozenset[int] = frozenset(),
+    layout: MacroPickerSettings = _DEFAULT_LAYOUT,
+) -> tuple[tuple[int, ...], ...]:
     """Group block indices ``0..count-1`` into visual rows.
 
-    A row fills up to ``_MAX_COLS`` blocks then wraps; an index listed in
+    A row fills up to ``layout.columns`` blocks then wraps; an index listed in
     ``breaks`` also starts a new row (macros marked ``new_row`` in the TOML).
     """
     rows: list[tuple[int, ...]] = []
@@ -62,7 +66,7 @@ def layout_rows(count: int, breaks: frozenset[int] = frozenset()) -> tuple[tuple
             rows.append(tuple(current))
             current = []
         current.append(index)
-        if len(current) == _MAX_COLS:
+        if len(current) == layout.columns:
             rows.append(tuple(current))
             current = []
     if current:
@@ -70,17 +74,25 @@ def layout_rows(count: int, breaks: frozenset[int] = frozenset()) -> tuple[tuple
     return tuple(rows) or ((),)
 
 
-def grid_shape(count: int, breaks: frozenset[int] = frozenset()) -> tuple[int, int]:
-    """Return ``(cols, rows)`` for ``count`` blocks: wide rows, 10 columns max."""
-    rows = layout_rows(count, breaks)
+def grid_shape(
+    count: int,
+    breaks: frozenset[int] = frozenset(),
+    layout: MacroPickerSettings = _DEFAULT_LAYOUT,
+) -> tuple[int, int]:
+    """Return ``(cols, rows)`` for ``count`` blocks: wide rows, capped columns."""
+    rows = layout_rows(count, breaks, layout)
     return max(1, max(len(row) for row in rows)), max(1, len(rows))
 
 
-def panel_size(count: int, breaks: frozenset[int] = frozenset()) -> tuple[int, int]:
+def panel_size(
+    count: int,
+    breaks: frozenset[int] = frozenset(),
+    layout: MacroPickerSettings = _DEFAULT_LAYOUT,
+) -> tuple[int, int]:
     """Window size ``(width, height)`` for ``count`` blocks."""
-    cols, rows = grid_shape(count, breaks)
-    width = 2 * _PAD + cols * _BLOCK_W + (cols - 1) * _GAP
-    height = _TITLE_H + rows * _BLOCK_H + (rows - 1) * _GAP + _PAD
+    cols, rows = grid_shape(count, breaks, layout)
+    width = 2 * _PAD + cols * layout.block_width + (cols - 1) * layout.gap
+    height = _TITLE_H + rows * layout.block_height + (rows - 1) * layout.gap + _PAD
     return width, height
 
 
@@ -92,15 +104,18 @@ def panel_origin(width: int, height: int, screen_w: int, screen_h: int) -> tuple
 
 
 def block_rect(
-    index: int, count: int, breaks: frozenset[int] = frozenset()
+    index: int,
+    count: int,
+    breaks: frozenset[int] = frozenset(),
+    layout: MacroPickerSettings = _DEFAULT_LAYOUT,
 ) -> tuple[int, int, int, int]:
     """Canvas rectangle ``(x0, y0, x1, y1)`` of block ``index``."""
-    for number, blocks in enumerate(layout_rows(count, breaks)):
+    for number, blocks in enumerate(layout_rows(count, breaks, layout)):
         if index in blocks:
             col, row = blocks.index(index), number
-            x0 = _PAD + col * (_BLOCK_W + _GAP)
-            y0 = _TITLE_H + row * (_BLOCK_H + _GAP)
-            return x0, y0, x0 + _BLOCK_W, y0 + _BLOCK_H
+            x0 = _PAD + col * (layout.block_width + layout.gap)
+            y0 = _TITLE_H + row * (layout.block_height + layout.gap)
+            return x0, y0, x0 + layout.block_width, y0 + layout.block_height
     raise ValueError(f"block index {index} out of range for {count} blocks")
 
 
@@ -112,11 +127,15 @@ def close_rect(width: int) -> tuple[int, int, int, int]:
 
 
 def hit_block(
-    px: int, py: int, count: int, breaks: frozenset[int] = frozenset()
+    px: int,
+    py: int,
+    count: int,
+    breaks: frozenset[int] = frozenset(),
+    layout: MacroPickerSettings = _DEFAULT_LAYOUT,
 ) -> int | None:
     """Index of the block containing ``(px, py)``, or ``None``."""
     for index in range(count):
-        x0, y0, x1, y1 = block_rect(index, count, breaks)
+        x0, y0, x1, y1 = block_rect(index, count, breaks, layout)
         if x0 <= px <= x1 and y0 <= py <= y1:
             return index
     return None
@@ -145,8 +164,10 @@ class MacroOverlayPanel:
         on_pick: Callable[[str], None],
         on_cancel: Callable[[], None],
         opacity: float = _OPACITY,
+        layout: MacroPickerSettings | None = None,
     ) -> None:
         self._macros = tuple(macros)
+        self._layout = layout or MacroPickerSettings()
         # Indices that start a new visual row: macros marked ``new_row`` in
         # the TOML profile (a break before the first block is a no-op).
         self._breaks = frozenset(
@@ -243,7 +264,7 @@ class MacroOverlayPanel:
 
     def _show(self) -> None:
         count = len(self._macros)
-        width, height = panel_size(count, self._breaks)
+        width, height = panel_size(count, self._breaks, self._layout)
         screen_w = self._root.winfo_screenwidth()
         screen_h = self._root.winfo_screenheight()
         x, y = panel_origin(width, height, screen_w, screen_h)
@@ -299,7 +320,7 @@ class MacroOverlayPanel:
         canvas = self._canvas
         canvas.delete("all")
         count = len(self._macros)
-        _, height = panel_size(count, self._breaks)
+        _, height = panel_size(count, self._breaks, self._layout)
         # Accent frame so the panel reads as an overlay even over dark windows.
         canvas.create_rectangle(0, 0, width, height, fill=_BG, outline=_ACCENT, width=2)
         title = "Macros" + (f" · {self._profile}" if self._profile else "")
@@ -328,7 +349,7 @@ class MacroOverlayPanel:
         tag = f"block{index}"
         canvas.delete(tag)
         macro = self._macros[index]
-        x0, y0, x1, y1 = block_rect(index, len(self._macros), self._breaks)
+        x0, y0, x1, y1 = block_rect(index, len(self._macros), self._breaks, self._layout)
         canvas.create_rectangle(
             x0, y0, x1, y1,
             fill=_BLOCK_HOVER if hover else _BLOCK,
@@ -337,10 +358,10 @@ class MacroOverlayPanel:
         )
         canvas.create_text(
             (x0 + x1) / 2,
-            y0 + _BLOCK_H * 0.5,
+            y0 + self._layout.block_height * 0.5,
             text=macro.display_name or macro.name,
             fill=_TEXT,
-            font=("Segoe UI", 10, "bold"),
+            font=("Segoe UI", self._layout.font_size, "bold"),
             tags=(tag,),
         )
 
@@ -354,18 +375,18 @@ class MacroOverlayPanel:
         self._root.bind("<FocusOut>", self._on_focus_out)
 
     def _on_click(self, event) -> None:  # noqa: ANN001 - Tk event
-        width, _ = panel_size(len(self._macros), self._breaks)
+        width, _ = panel_size(len(self._macros), self._breaks, self._layout)
         if _in_rect(event.x, event.y, close_rect(width)):
             self._cancel()
             return
-        index = hit_block(event.x, event.y, len(self._macros), self._breaks)
+        index = hit_block(event.x, event.y, len(self._macros), self._breaks, self._layout)
         if index is not None:
             self._pick(index)
 
     def _on_motion(self, event) -> None:  # noqa: ANN001 - Tk event
-        width, _ = panel_size(len(self._macros), self._breaks)
+        width, _ = panel_size(len(self._macros), self._breaks, self._layout)
         over_close = _in_rect(event.x, event.y, close_rect(width))
-        index = hit_block(event.x, event.y, len(self._macros), self._breaks)
+        index = hit_block(event.x, event.y, len(self._macros), self._breaks, self._layout)
         self._set_hover(-1 if (index is None or over_close) else index)
         self._canvas.config(cursor="hand2" if (index is not None or over_close) else "")
 

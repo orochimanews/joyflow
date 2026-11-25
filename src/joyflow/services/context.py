@@ -1,4 +1,4 @@
-"""Application context shared by the API and the desktop launcher."""
+"""Application context shared by the control window and the background services."""
 
 from __future__ import annotations
 
