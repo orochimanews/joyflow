@@ -6,10 +6,13 @@ The window is styled with ``WS_EX_NOACTIVATE`` so clicking it never steals
 the focus: the caret stays in the window being typed into and the synthesized
 keystrokes land there.
 
-Besides the letters, the shortcut block at the bottom (Copier, Coller...) is
-fully defined by ``data/keyboard.toml`` (loaded by
+Besides the letters, the shortcut block at the very bottom (Copier, Coller...)
+is fully defined by ``data/keyboard.toml`` (loaded by
 ``services/keyboard_keys.py``) and passed as ``utility_keys``; it wraps onto
-as many rows as needed and may even be emptied.
+as many rows as needed and may even be emptied. Escape sits left of Shift on
+the special row and a dedicated row of arrow keys (←, ↑, ↓, →) sits between
+the letters and the shortcuts; both send ``hotkey:`` combos through the
+desktop backend.
 
 Unlike the macro picker the keyboard stays open until the user closes it
 (✕ corner) or hides it with another ``keyboard()`` command — pressing a key
@@ -43,7 +46,9 @@ _TITLE_H = 32
 _COLS = 10  # every regular row is exactly 10 keys wide
 _CLOSE_SIZE = 30  # the quit button is deliberately bigger than a key
 # Bottom row: fixed-width specials, the space bar fills what is left.
-_SPECIAL_W = {"shift": 88, "backspace": 88, "enter": 104}
+# Escape sits left of Shift, so the space bar keeps a smaller share.
+_SPECIAL_W = {"esc": 88, "shift": 88, "backspace": 88, "enter": 104}
+_SPECIAL_ORDER = ("esc", "shift", "space", "backspace", "enter")
 _BOTTOM_MARGIN = 72  # keeps the panel above the Windows taskbar
 _EDGE_MARGIN = 12
 
@@ -62,10 +67,20 @@ _SPECIAL_CHARS = {"space": " ", "backspace": "\b", "enter": "\n"}
 # run in order ("hotkey:home,shift+end").
 HOTKEY_PREFIX = "hotkey:"
 
-# Row index where the utility block starts, between the letters and the
-# special keys. The whole block comes from data/keyboard.toml; sane caps keep
-# the panel on screen: at most two spare rows of short labels.
-_UTILITY_ROW_INDEX = 4
+# Arrow row below the specials: one key per direction, centered on the panel.
+# The arrows are gamepad-friendly combos (pynput Key names) sent through the
+# same ``hotkey:`` channel as the utility shortcuts.
+_ARROW_KEYS = ("left", "up", "down", "right")
+_ARROW_ACTIONS = {name: HOTKEY_PREFIX + name for name in _ARROW_KEYS}
+_ARROW_LABELS = {"left": "←", "up": "↑", "down": "↓", "right": "→"}
+# Escape is not a character: it goes through the hotkey channel too.
+_SPECIAL_HOTKEYS = {"esc": HOTKEY_PREFIX + "esc"}
+
+# Row index where the utility block starts: after the letters (rows 0-3),
+# the special keys (row 4) and the arrow row (5) — at the very bottom of the
+# panel. The whole block comes from data/keyboard.toml; sane caps keep the
+# panel on screen: at most two spare rows of short labels.
+_UTILITY_ROW_INDEX = 6
 MAX_UTILITY_KEYS = 20
 MAX_KEY_LABEL = 12
 
@@ -141,7 +156,7 @@ def panel_size(layout: str, scale: float = 1.0, utility_count: int = 0) -> tuple
     """
     keyboard_rows(layout)  # validate the layout early
     s = clamp_scale(scale)
-    rows = 4 + utility_row_count(utility_count) + 1  # letters, utility, specials
+    rows = 4 + utility_row_count(utility_count) + 2  # letters, specials, arrows, utility
     width = 2 * _PAD * s + _COLS * _KEY_W * s + (_COLS - 1) * _GAP * s
     height = _TITLE_H * s + rows * _KEY_H * s + (rows - 1) * _GAP * s + _PAD * s
     return round(width), round(height)
@@ -158,19 +173,33 @@ def key_rect(row: int, col: int, scale: float = 1.0) -> tuple[int, int, int, int
 def special_rects(
     width: int, scale: float = 1.0, utility_count: int = 0
 ) -> dict[str, tuple[int, int, int, int]]:
-    """Rectangles of the bottom row: shift, space (fills), backspace, enter."""
+    """Rectangles of the bottom row: esc, shift, space (fills), backspace, enter."""
     s = clamp_scale(scale)
-    utility_rows = utility_row_count(utility_count)
-    y0 = _TITLE_H * s + (4 + utility_rows) * (_KEY_H * s + _GAP * s)
+    y0 = _TITLE_H * s + 4 * (_KEY_H * s + _GAP * s)  # row 4, below the letters
     inner = width - 2 * _PAD * s
     fixed = sum(w * s for w in _SPECIAL_W.values())
-    space_w = max(20.0, inner - fixed - 3 * _GAP * s)
+    space_w = max(20.0, inner - fixed - 4 * _GAP * s)
     x = _PAD * s
     rects: dict[str, tuple[int, int, int, int]] = {}
-    for name in ("shift", "space", "backspace", "enter"):
+    for name in _SPECIAL_ORDER:
         w = space_w if name == "space" else _SPECIAL_W[name] * s
         rects[name] = (round(x), round(y0), round(x + w), round(y0 + _KEY_H * s))
         x += w + _GAP * s
+    return rects
+
+
+def arrow_rects(
+    width: int, scale: float = 1.0, utility_count: int = 0
+) -> dict[str, tuple[int, int, int, int]]:
+    """Rectangles of the arrow row, below the specials: ←, ↑, ↓, → (centered)."""
+    s = clamp_scale(scale)
+    y0 = _TITLE_H * s + 5 * (_KEY_H * s + _GAP * s)  # row 5, below the specials
+    total = len(_ARROW_KEYS) * _KEY_W * s + (len(_ARROW_KEYS) - 1) * _GAP * s
+    x = (width - total) / 2
+    rects: dict[str, tuple[int, int, int, int]] = {}
+    for name in _ARROW_KEYS:
+        rects[name] = (round(x), round(y0), round(x + _KEY_W * s), round(y0 + _KEY_H * s))
+        x += _KEY_W * s + _GAP * s
     return rects
 
 
@@ -213,7 +242,7 @@ def hit_target(
     px: float, py: float, layout: str, scale: float = 1.0, utility_count: int = 0
 ) -> tuple[str, ...] | None:
     """Element under ``(px, py)``: ``("key", r, c)``, ``("utility", index)``,
-    ``("special", name)``, ``("close",)`` or ``None``.
+    ``("special", name)``, ``("arrow", name)``, ``("close",)`` or ``None``.
 
     The utility index is the position in the ``utility_keys`` tuple given to
     the panel, wrapped onto as many grid rows as needed.
@@ -230,9 +259,12 @@ def hit_target(
         col = flat % _COLS
         if _in_rect(px, py, key_rect(row, col, scale)):
             return ("utility", flat)
-    for name, rect in special_rects(width, scale).items():
+    for name, rect in special_rects(width, scale, utility_count).items():
         if _in_rect(px, py, rect):
             return ("special", name)
+    for name, rect in arrow_rects(width, scale, utility_count).items():
+        if _in_rect(px, py, rect):
+            return ("arrow", name)
     return None
 
 
@@ -241,9 +273,12 @@ class KeyboardPanel:
 
     ``on_char`` receives each typed character (letters, digits, symbols,
     space, backspace as ``\\b``, enter as ``\\n``); ``on_close`` is called
-    when the user presses the ✕ corner. Both may be invoked from the overlay
-    thread. ``close`` is safe from any thread and waits (briefly) for the
-    window to disappear, unless it is called from the overlay thread itself.
+    when the user presses the ✕ corner. ``center_cursor`` (optional) is
+    called once, when the window shows, with the panel center: the keyboard
+    is driven with the gamepad cursor, so it starts in the middle. All of
+    them may be invoked from the overlay thread. ``close`` is safe from any
+    thread and waits (briefly) for the window to disappear, unless it is
+    called from the overlay thread itself.
     """
 
     def __init__(
@@ -255,6 +290,7 @@ class KeyboardPanel:
         utility_keys: tuple[tuple[str, str], ...] = (),
         on_char: Callable[[str], None],
         on_close: Callable[[], None],
+        center_cursor: Callable[[int, int], None] | None = None,
         opacity: float = _OPACITY,
     ) -> None:
         keyboard_rows(layout)  # raises on an unknown layout, before any Tk work
@@ -268,6 +304,7 @@ class KeyboardPanel:
         self._utility_count = len(self._utility_keys)
         self._on_char = on_char
         self._on_close = on_close
+        self._center_cursor = center_cursor
         self._opacity = opacity
         self._closing = threading.Event()
         self._thread: threading.Thread | None = None
@@ -278,6 +315,7 @@ class KeyboardPanel:
         self._shift = False
         self._finished = False
         self._fg_before = 0
+        self._center: tuple[int, int] | None = None
 
     # -- lifecycle ------------------------------------------------------
     def start(self) -> None:
@@ -372,10 +410,26 @@ class KeyboardPanel:
         # panel); the no-activation style is (re)applied by the pump loop.
         self._root.attributes("-topmost", True)
         self._ensure_no_activate()
+        self._center = (x + width // 2, y + height // 2)
+        self._move_cursor_to_center()
         LOGGER.info(
             "Keyboard panel shown %dx%d+%d+%d (%s, ×%g, %s)",
             width, height, x, y, self._layout, self._scale, self._position,
         )
+
+    def _move_cursor_to_center(self) -> None:
+        """Put the pointer on the middle of the panel, once, on show.
+
+        The keyboard is driven with the gamepad cursor: starting from the
+        center gives an equal reach in every direction. The callback runs on
+        this very (DPI aware) thread, so the coordinates stay physical pixels.
+        """
+        if self._center_cursor is None or self._center is None:
+            return
+        try:
+            self._center_cursor(*self._center)
+        except Exception:  # noqa: BLE001 - a dead backend must not kill the panel
+            LOGGER.exception("Unable to move the cursor to the keyboard center")
 
     @staticmethod
     def _foreground_hwnd() -> int:
@@ -464,12 +518,11 @@ class KeyboardPanel:
                 self._paint_key(row, col, hover=False)
         for flat in range(len(self._utility_keys)):
             self._paint_utility(flat, hover=False)
-        for name in special_rects(
-            panel_size(self._layout, self._scale, self._utility_count)[0],
-            self._scale,
-            self._utility_count,
-        ):
+        width = panel_size(self._layout, self._scale, self._utility_count)[0]
+        for name in special_rects(width, self._scale, self._utility_count):
             self._paint_special(name, hover=False)
+        for name in arrow_rects(width, self._scale, self._utility_count):
+            self._paint_arrow(name, hover=False)
 
     def _paint_close(self, *, hover: bool) -> None:
         """The quit button: a full key-sized block in the title row."""
@@ -553,7 +606,7 @@ class KeyboardPanel:
             outline=_ACCENT if (hover or armed) else _BORDER,
             tags=(tag,),
         )
-        labels = {"shift": "⇧", "backspace": "⌫", "enter": "↵"}
+        labels = {"esc": "Échap", "shift": "⇧", "backspace": "⌫", "enter": "↵"}
         label = labels.get(name, "")
         if label:
             canvas.create_text(
@@ -564,6 +617,31 @@ class KeyboardPanel:
                 font=("Segoe UI", max(9, round(12 * self._scale)), "bold"),
                 tags=(tag,),
             )
+
+    def _paint_arrow(self, name: str, *, hover: bool) -> None:
+        """One arrow key of the directional row, glyph centered."""
+        canvas = self._canvas
+        tag = f"arrow-{name}"
+        canvas.delete(tag)
+        x0, y0, x1, y1 = arrow_rects(
+            panel_size(self._layout, self._scale, self._utility_count)[0],
+            self._scale,
+            self._utility_count,
+        )[name]
+        canvas.create_rectangle(
+            x0, y0, x1, y1,
+            fill=_BLOCK_HOVER if hover else _BLOCK,
+            outline=_ACCENT if hover else _BORDER,
+            tags=(tag,),
+        )
+        canvas.create_text(
+            (x0 + x1) / 2,
+            (y0 + y1) / 2,
+            text=_ARROW_LABELS.get(name, ""),
+            fill=_TEXT,
+            font=("Segoe UI", max(9, round(13 * self._scale)), "bold"),
+            tags=(tag,),
+        )
 
     # -- events ----------------------------------------------------------
     def _bind(self) -> None:
@@ -596,6 +674,10 @@ class KeyboardPanel:
                 self._paint_keys()
             elif name in _SPECIAL_CHARS:
                 self._emit(_SPECIAL_CHARS[name])
+            elif name in _SPECIAL_HOTKEYS:
+                self._emit(_SPECIAL_HOTKEYS[name])
+            elif name in _ARROW_ACTIONS:
+                self._emit(_ARROW_ACTIONS[name])
 
     def _on_motion(self, event) -> None:  # noqa: ANN001 - Tk event
         target = hit_target(
@@ -620,6 +702,8 @@ class KeyboardPanel:
             self._paint_utility(target[1], hover=hover)
         elif target[0] == "special":
             self._paint_special(target[1], hover=hover)
+        elif target[0] == "arrow":
+            self._paint_arrow(target[1], hover=hover)
         elif target[0] == "close":
             self._paint_close(hover=hover)
 
@@ -684,6 +768,7 @@ __all__ = [
     "MAX_KEY_LABEL",
     "MAX_UTILITY_KEYS",
     "KeyboardPanel",
+    "arrow_rects",
     "clamp_scale",
     "close_rect",
     "hit_target",

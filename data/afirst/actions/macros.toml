@@ -4,45 +4,105 @@
 # label    : texte affiché sur le bloc du sélecteur (optionnel, défaut : name)
 # commands : une ou plusieurs commandes (voir commands.md, pas de move/scroll)
 # enabled  : true (défaut) ou false
+# new_row  : true pour commencer une nouvelle ligne de blocs avant cette
+#            macro (le sélecteur place 10 blocs au maximum par ligne)
 
+
+[[macro]]
+name = "app1"
+commands = ['key(keys="win+&")']
+
+[[macro]]
+name = "app2"
+commands = ['key(keys="win+é")']
+
+[[macro]]
+name = "app3"
+commands = ['key(keys="win+\"")']
+
+[[macro]]
+name = "app4"
+commands = ["key(keys=\"win+'\")"]
+
+[[macro]]
+name = "app5"
+commands = ['key(keys="win+(")']
+
+
+[[macro]]
+name = "app6"
+new_row = true
+commands = ['key(keys="win+-")']
+
+[[macro]]
+name = "app7"
+commands = ['key(keys="win+è")']
+
+[[macro]]
+name = "app8"
+commands = ['key(keys="win+_")']
+
+[[macro]]
+name = "app9"
+commands = ['key(keys="win+ç")']
+
+[[macro]]
+name = "app0"
+commands = ['key(keys="win+à")']
 
 
 
 [[macro]]
-name = "console_ici"
+name = "console"
+new_row = true
 commands = ['open_console()']
 
 [[macro]]
 name = "quit_prog"
 commands = ['key(keys="alt+f4")']
 
-# Contrôle de l'application elle-même.
-# `quit` ferme Joyflow : à n'utiliser que si tu peux le relancer
-# (par exemple via la macro `restart`).
+
 
 [[macro]]
 name = "joy_off"
-label = "Désactiver Joy"
+new_row = true
 commands = ['joy(value="off")']
 
 [[macro]]
 name = "refresh"
-label = "Recharger Joyflow"
 commands = ["refresh()"]
 
 [[macro]]
 name = "restart"
-label = "Relancer Joyflow"
 commands = ["restart()"]
 
 [[macro]]
-name = "quitter"
-label = "Quitter Joyflow"
+name = "quit_joy"
 commands = ["quit()"]
+
+
+
+
+
 
 
 [[macro]]
 name = "text_macro"
+new_row = true
 commands = [
     'text(value="text macro")',
 ]
+
+[[macro]]
+name = "text_boo"
+commands = [
+    'text(value="text boo")',
+]
+
+
+
+# Contrôle de l'application elle-même.
+# `quit` ferme Joyflow : à n'utiliser que si tu peux le relancer
+# (par exemple via la macro `restart`).
+# `new_row = true` est l'exemple du retour à la ligne : les blocs
+# ci-dessous commencent sur une nouvelle ligne du sélecteur.

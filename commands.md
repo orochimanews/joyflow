@@ -353,6 +353,7 @@ fichiers `actions/` par ordre alphabétique) et le doublon est signalé.
 | `label` | chaîne | `name` | Texte affiché sur le bloc du sélecteur |
 | `commands` | liste **requise** | — | Chaîne de commandes, comme une action (pas de `move`/`scroll`) |
 | `enabled` | booléen | `true` | `false` : la macro est ignorée |
+| `new_row` | booléen | `false` | `true` : le sélecteur commence une nouvelle ligne de blocs avant cette macro |
 
 Les erreurs (commande inconnue, doublon, liste vide) sont signalées dans la
 page **Actions** sans bloquer les autres macros.
@@ -365,8 +366,10 @@ Lance une macro stockée, ou ouvre le **sélecteur de macros**.
 |---|---|---|
 | `name` | chaîne | — |
 
-- `macro()` : le curseur va au centre de l'écran et un écran plein d'affiche
-  au-dessus de tout, avec un bloc par macro (son nom). Cliquer un bloc referme
+- `macro()` : le curseur va au centre de l'écran et un panneau compact s'affiche
+  au-dessus de tout, avec un bloc par macro (son nom). Les blocs se placent sur
+  des lignes de 10 au maximum ; écrire `new_row = true` dans un bloc `[[macro]]`
+  force un retour à la ligne avant ce bloc. Cliquer un bloc referme
   le sélecteur et déclenche la macro ; Échap ou un clic hors des blocs annule.
   Rappuyer sur la touche attachée à `macro()` referme aussi le sélecteur
   (bascule ouvrir/fermer). Pour viser, garde l'action `move` active dans le
@@ -469,6 +472,28 @@ Exemples : `open_console()`, `open_console(shell="powershell")`
 
 En cas d'erreur (aucun dossier réel ouvert, par exemple « Ce PC » ou la
 Corbeille), la chaîne est interrompue et l'erreur est journalisée.
+
+### `open_root`
+
+Ouvre la **racine du site** actuellement affiché par le navigateur au premier
+plan : l'adresse lue dans la barre d'adresse est ramenée à
+`scheme://domaine/` puis ouverte dans le navigateur par défaut. Par exemple,
+sur `https://www.youtube.com/watch?v=x`, la commande ouvre
+`https://www.youtube.com/`. Fonctionne avec Chrome, Edge et Firefox.
+
+En cas d'erreur (aucun navigateur au premier plan, adresse illisible), la
+chaîne est interrompue et l'erreur est journalisée.
+
+Exemple : `open_root()`
+
+```toml
+[[action]]
+name = "racine"
+label = "Racine du site"
+mode = "special"
+button = "b"
+commands = ["open_root()"]
+```
 
 ### `volume`
 

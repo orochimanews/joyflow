@@ -93,6 +93,12 @@ def test_parse_open_console_defaults():
     assert call.params == {"shell": "cmd"}
 
 
+def test_parse_open_root_without_params():
+    call = parse_command("open_root")
+    assert call.name == "open_root"
+    assert call.params == {}
+
+
 def test_open_console_powershell_choice():
     call = parse_command('open_console(shell="powershell")')
     assert call.params["shell"] == "powershell"

@@ -13,6 +13,8 @@
 # label    : texte affiché sur le bloc (optionnel, défaut : name)
 # commands : une ou plusieurs commandes (voir commands.md, pas de move/scroll)
 # enabled  : true (défaut) ou false
+# new_row  : true pour commencer une nouvelle ligne de blocs avant cette
+#            macro (le sélecteur place 10 blocs au maximum par ligne)
 #
 # Pour ouvrir le sélecteur, lie la commande à un bouton dans actions/main.toml :
 #

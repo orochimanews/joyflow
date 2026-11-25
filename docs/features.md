@@ -12,6 +12,7 @@ Noms précis utilisés dans le code (backend/frontend) et points d'entrée.
 | Actions | `ActionDef` | `domain/profile.py`, `/api/actions` | `pages/actions.js` |
 | Commandes | `COMMANDS`, `CommandCall` | `domain/commands.py`, `/api/commands` | `pages/commands.js` |
 | Console dans l'Explorateur | `open_console`, `_explorer_folder` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | catalogue commandes |
+| Racine du site affiché | `open_root`, `root_url`, `_foreground_url` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | catalogue commandes |
 | Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | catalogue commandes |
 | Curseur analogique | `move`, `_apply_move` | `services/executor.py` | commandes |
 | Molette analogique | `scroll`, `_apply_scroll` | idem | commandes |
@@ -141,7 +142,8 @@ valides, centre le curseur (`_center_cursor`, écran primaire) puis
 `MacroPicker.open` affiche le panneau Tk de `ui/macro_overlay.py`
 (`MacroOverlayPanel`) : petite fenêtre sans bordure, toujours au premier
 plan, **centrée** sur l'écran et légèrement transparente (`-alpha` 0.88),
-dessinée sur un canvas (mosaïque ≈ √N colonnes, plafonnée à 5). Possible
+dessinée sur un canvas (lignes de 10 blocs maximum, retour à la ligne forcé
+avant un bloc par `new_row = true` sur la macro). Possible
 uniquement quand le runtime est prêt (`window.py` appelle
 `picker.mark_loop_running()` via le callback de `webview.start`, donc
 `--headless` journalise un avertissement et continue). Un clic sur un bloc

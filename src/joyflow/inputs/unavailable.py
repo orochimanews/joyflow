@@ -51,5 +51,8 @@ class UnavailableDesktop:
     def open_target(self, target: str) -> None:
         self._fail()
 
+    def open_root_url(self) -> None:
+        self._fail()
+
     def open_console(self, shell: str) -> None:
         self._fail()

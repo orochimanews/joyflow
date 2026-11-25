@@ -15,6 +15,7 @@ import threading
 import time
 import webbrowser
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 LOGGER = logging.getLogger("joyflow.desktop")
 
@@ -83,7 +84,24 @@ class DesktopInput(Protocol):
 
     def open_target(self, target: str) -> None: ...
 
+    def open_root_url(self) -> None: ...
+
     def open_console(self, shell: str) -> None: ...
+
+
+def root_url(url: str) -> str:
+    """Reduce an URL to its site root: ``scheme://host/``.
+
+    ``https://www.youtube.com/watch?v=x`` becomes ``https://www.youtube.com/``.
+    A scheme-less value (``youtube.com/watch``) is assumed to be HTTPS.
+    """
+    text = url.strip()
+    if "://" not in text:
+        text = f"https://{text}"
+    parts = urlsplit(text)
+    if not parts.scheme or not parts.netloc or any(c.isspace() for c in parts.netloc):
+        raise ValueError(f"URL illisible : {url!r}")
+    return f"{parts.scheme}://{parts.netloc}/"
 
 
 class PynputDesktop:
@@ -199,6 +217,65 @@ class PynputDesktop:
         else:
             subprocess.Popen([target])  # noqa: S603
 
+    def open_root_url(self) -> None:
+        """Open the site root of the URL shown by the foreground browser."""
+        root = root_url(self._foreground_url())
+        LOGGER.info("Opening site root: %s", root)
+        if sys.platform == "win32":
+            os.startfile(root)  # type: ignore[attr-defined]  # noqa: S606
+        else:
+            webbrowser.open(root)
+
+    def _foreground_url(self) -> str:
+        """URL shown in the address bar of the foreground browser window.
+
+        Read through UI Automation (Windows PowerShell): the browser exposes
+        its address bar as an edit control whose value is the full URL. The
+        first edit whose value looks like a URL wins, but an edit named like
+        an address bar (any language) is preferred over a random page input.
+        """
+        if sys.platform != "win32":  # pragma: no cover - Windows-only feature
+            raise ValueError("browser URL lookup requires Windows")
+        import ctypes
+
+        foreground = int(ctypes.windll.user32.GetForegroundWindow())
+        script = (
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"
+            "Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes;"
+            f"$root = [System.Windows.Automation.AutomationElement]::FromHandle({foreground});"
+            "$cond = New-Object System.Windows.Automation.PropertyCondition("
+            "[System.Windows.Automation.AutomationElement]::ControlTypeProperty,"
+            "[System.Windows.Automation.ControlType]::Edit);"
+            "$edits = @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond));"
+            "$known = 'address|adresse|omnibox|url|recherche|search|barre';"
+            "foreach ($pass in 1, 2) {"
+            "  foreach ($e in $edits) {"
+            "    $name = [string]$e.Current.Name;"
+            "    if ($pass -eq 1 -and $name -notmatch $known) { continue }"
+            "    try {"
+            "      $p = $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern);"
+            "      $v = [string]$p.Current.Value;"
+            "      if ($v -match '^[a-zA-Z][a-zA-Z0-9+.\\-]{1,31}://\\S+$') { Write-Output $v }"
+            "    } catch {}"
+            "  }"
+            "}"
+        )
+        result = subprocess.run(  # noqa: S603
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        for line in result.stdout.splitlines():
+            url = line.strip()
+            if url:
+                return url
+        raise ValueError(
+            "Aucune adresse de site trouvée dans la fenêtre au premier plan."
+        )
+
     def open_console(self, shell: str) -> None:
         folder = self._explorer_folder()
         command = ["powershell", "-NoLogo"] if shell == "powershell" else ["cmd"]
@@ -266,6 +343,9 @@ class FakeDesktop:
         self.media: list[str] = []
         self.opened: list[str] = []
         self.consoles: list[str] = []
+        self.opened_roots: list[str] = []
+        # URL simulated for open_root_url() (as read in a browser address bar).
+        self.foreground_url = ""
 
     def move_relative(self, dx: int, dy: int) -> None:
         self.moves.append((dx, dy))
@@ -308,6 +388,9 @@ class FakeDesktop:
 
     def open_console(self, shell: str) -> None:
         self.consoles.append(shell)
+
+    def open_root_url(self) -> None:
+        self.opened_roots.append(root_url(self.foreground_url))
 
     @property
     def cursor(self) -> tuple[int, int]:

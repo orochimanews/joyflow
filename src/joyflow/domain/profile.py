@@ -130,6 +130,8 @@ class MacroDef:
     raw_commands: tuple[str, ...]
     label: str = ""
     enabled: bool = True
+    # Picker layout hint: the macro starts a new row of blocks.
+    new_row: bool = False
     errors: tuple[str, ...] = ()
 
     @property

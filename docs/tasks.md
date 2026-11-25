@@ -49,6 +49,9 @@
       (`ui/macro_overlay.py`), centré, légèrement transparent (alpha 0.88),
       à la place de la fenêtre pywebview plein écran (page `overlay.html`
       retirée du frontend) ; annulation par ✕, Échap ou clic ailleurs.
+- [x] Sélecteur de macros en lignes de 10 blocs maximum ;
+      `new_row = true` dans un bloc `[[macro]]` force un retour
+      à la ligne avant ce bloc (clé `MacroDef.new_row`).
 - [x] Correctif régression sélecteur : `MacroPicker.open` lance
       désormais lui-même la méthode `start()` de l'overlay (la factory ne
       faisait que construire le panneau — thread jamais démarré, fenêtre
@@ -105,9 +108,21 @@
       le bloc passe sur plusieurs rangées si besoin. Options réellement
       appliquées : `layout` (azerty/qwerty), `scale` (0.5–2.0, défaut 1 =
       grand), `position` (center/bottom/top/left/right) ; changement d'options
-      pendant l'affichage = panneau reconstruit. Lié à `r3` et au sélecteur
+      pendant l'affichage = panneau reconstruit. À l'ouverture le curseur est
+      placé au centre du panneau (`DesktopInput.move_absolute`, callback
+      `center_cursor`) pour démarrer la navigation manette du milieu ; Échap
+      est à gauche de Maj (rangée spéciale, action `hotkey:esc`), l'espace
+      est plus étroite pour lui laisser la place, une rangée de flèches
+      directionnelles (← ↑ ↓ →, `hotkey:left|up|down|right`) suit la rangée
+      spéciale et le bloc de raccourcis personnalisés ferme le panneau tout
+      en bas. Lié à `r3` et au sélecteur
       (macro `clavier`) dans le profil fourni ; indisponible en `--headless`
       (avertissement, ne bloque jamais).
+- [x] Commande `open_root()` : lit l'adresse du navigateur au premier plan
+      (UI Automation via PowerShell, `inputs/desktop.py::_foreground_url`),
+      la ramène à la racine (`root_url` : `scheme://domaine/`) et l'ouvre dans
+      le navigateur par défaut — `youtube.com/watch?v=x` → `youtube.com`.
+      Liée à `b` dans `actions/special.toml` du profil fourni.
 
 ## Prochaines étapes suggérées
 

@@ -228,7 +228,7 @@ def test_keyboard_toggle_opens_types_and_closes(config):
         panels.append(panel)
         return panel
 
-    keyboard = KeyboardOverlay(window_factory=factory)
+    keyboard = KeyboardOverlay(window_factory=factory, center_cursor=desktop.move_absolute)
     keyboard.mark_loop_running()
     ctx.controller._keyboard = keyboard
     ctx.controller.start()
@@ -238,6 +238,11 @@ def test_keyboard_toggle_opens_types_and_closes(config):
         assert ctx.controller.show_keyboard("toggle") is True
         assert keyboard.is_open is True
         assert len(panels) == 1
+        # The panel request carries the cursor-centering callback: the
+        # pointer goes to the middle of the panel through the desktop backend.
+        assert panels[0].request.center_cursor is not None
+        panels[0].request.center_cursor(960, 540)
+        assert desktop.moves_absolute == [(960, 540)]
         panels[0].request.on_char("a")
         assert desktop.texts == ["a"]
         # A utility key (hotkey: prefix) runs the combo instead of typing.

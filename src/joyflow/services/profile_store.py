@@ -339,9 +339,16 @@ class ProfileStore:
         trigger_errors = validate_action_trigger(source, trigger)
         errors.extend(f"Action '{name}' : {message}" for message in trigger_errors)
 
-        raw_commands = raw_action.get("commands", [])
-        if not isinstance(raw_commands, list) or not raw_commands:
-            return None, [f"Action '{name}' : 'commands' doit être une liste non vide"], warnings
+        if "commands" not in raw_action:
+            return None, [f"Action '{name}' : 'commands' est requis (liste)"], warnings
+        raw_commands = raw_action["commands"]
+        if not isinstance(raw_commands, list):
+            return None, [f"Action '{name}' : 'commands' doit être une liste"], warnings
+        if not raw_commands:
+            # An empty command list is allowed: the action stays in the
+            # profile (visible/editable in the UI) but is never active,
+            # like an unbound action.
+            warnings.append(f"Action '{name}' : 'commands' est vide, l'action reste inactive")
         calls, command_errors = parse_commands(raw_commands)
         errors.extend(f"Action '{name}' : {message}" for message in command_errors)
 
@@ -439,6 +446,11 @@ class ProfileStore:
             errors.append(f"Macro '{name}' : 'enabled' doit être true ou false")
             enabled = True
 
+        new_row = raw_macro.get("new_row", False)
+        if not isinstance(new_row, bool):
+            errors.append(f"Macro '{name}' : 'new_row' doit être true ou false")
+            new_row = False
+
         raw_commands = raw_macro.get("commands", [])
         if not isinstance(raw_commands, list) or not raw_commands:
             return None, [
@@ -460,6 +472,7 @@ class ProfileStore:
             raw_commands=tuple(str(item) for item in raw_commands),
             label=label,
             enabled=enabled,
+            new_row=new_row,
             errors=tuple(errors),
         )
         return macro, errors

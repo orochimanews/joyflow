@@ -76,11 +76,14 @@ class KeyboardRequest:
 
     ``on_char`` receives each typed character, ``on_close`` is called when the
     user presses the ✕ corner; both are already wired back into the session.
+    ``center_cursor`` (optional) moves the pointer to the middle of the panel
+    when it shows, so the gamepad cursor starts centered.
     """
 
     options: KeyboardOptions
     on_char: Callable[[str], None]
     on_close: Callable[[], None]
+    center_cursor: Callable[[int, int], None] | None = None
 
 
 class KeyboardWindow(Protocol):
@@ -97,9 +100,11 @@ class KeyboardOverlay:
         *,
         window_factory: OverlayFactory | None = None,
         on_closed: Callable[[], None] | None = None,
+        center_cursor: Callable[[int, int], None] | None = None,
     ) -> None:
         self._window_factory = window_factory or self._tk_overlay_factory
         self._on_closed = on_closed
+        self._center_cursor = center_cursor
         self._lock = threading.RLock()
         self._options: KeyboardOptions | None = None
         self._window: Any | None = None
@@ -136,7 +141,10 @@ class KeyboardOverlay:
                 self._dismiss_locked()
             self._options = options
             request = KeyboardRequest(
-                options=options, on_char=on_char, on_close=self._panel_closed
+                options=options,
+                on_char=on_char,
+                on_close=self._panel_closed,
+                center_cursor=self._center_cursor,
             )
             try:
                 window = self._window_factory(request)
@@ -208,6 +216,7 @@ class KeyboardOverlay:
             utility_keys=request.options.utility_keys,
             on_char=request.on_char,
             on_close=request.on_close,
+            center_cursor=request.center_cursor,
         )
 
 

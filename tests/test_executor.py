@@ -131,6 +131,14 @@ def test_button_chain_executes_in_order(setup):
     assert desktop.consoles == ["powershell"]
 
 
+def test_open_root_opens_site_root(setup):
+    executor, desktop, _, _ = setup
+    desktop.foreground_url = "https://www.youtube.com/watch?v=abc&t=42"
+    executor.submit(action("open_root()"))
+    wait_idle(executor)
+    assert desktop.opened_roots == ["https://www.youtube.com/"]
+
+
 def test_unknown_mode_logs_error_and_stops_chain(setup):
     executor, desktop, controls, events = setup
     executor.submit(action('mode(name="nope")', 'click(button="left")'))

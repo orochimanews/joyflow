@@ -55,15 +55,13 @@ hotkey = "home"
 label = "Fin"
 hotkey = "end"
 
-[[keys]]
-label = "Échap"
-hotkey = "esc"
+
 
 
 # Autres idées — décommente pour les ajouter au panneau :
 #
 # [[keys]]
-# label = "Alt+F4"
+# label  "Alt+F4"
 # hotkey = "alt+f4"
 #
 # [[keys]]

@@ -1,9 +1,17 @@
-
+    
 [[action]]
 name = "address"
 mode = "special"
 button = "y"
 commands = ['key(keys="ctrl+l")']
+
+
+[[action]]
+name = "racine"
+label = "Racine du site"
+mode = "special"
+button = "b"
+commands = ["open_root()"]
 
 
 [[action]]

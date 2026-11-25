@@ -43,10 +43,10 @@ button = "x"
 commands = ['click(button="middle")']
 
 [[action]]
-name = "retour"
+name = "grid"
 mode = "normal"
 button = "b"
-commands = ['key(keys="alt+left")']
+commands = ["grid()"] 
 
 [[action]]
 name = "voice"
@@ -62,38 +62,41 @@ button = "start"
 commands = ['key(keys="enter")']
 
 [[action]]
-name = "back"
+name = "retour"
 mode = "normal"
 button = "back"
-commands = ['key(keys="echap")']
+commands = ['key(keys="alt+left")']
 
-
+[[action]]
+name = "guide"
+mode = "normal"
+button = "guide"
+commands = ['key(keys="win+tab")']
 
 
 [[action]]
-name = "grid"
-label = "Grille 3x3"
+name = "arrow_up"
 mode = "normal"
 button = "dpad_up"
-commands = ["grid()"]
-
-[[action]]
-name = "arrow_left"
-mode = "normal"
-button = "dpad_left"
-commands = ["macro()"]
-
-[[action]]
-name = "arrow_right"
-mode = "normal"
-button = "dpad_right"
-commands = ['key(keys="win+tab")']
+commands = ["macro()"] 
 
 [[action]]
 name = "arrow_down"
 mode = "normal"
 button = "dpad_down"
 commands = ['keyboard(value="toggle")']
+
+[[action]]
+name = "arrow_left"
+mode = "normal"
+button = "dpad_left"
+commands = []
+
+[[action]]
+name = "arrow_right"
+mode = "normal"
+button = "dpad_right"
+commands = ['mode(name="special")']
 
 
 
@@ -137,13 +140,6 @@ name = "click_right"
 mode = "normal"
 button = "r3"
 commands = ['click(button="right")']
-
-
-[[action]]
-name = "guide"
-mode = "normal"
-button = "guide"
-commands = ['mode(name="special")']
 
 
 

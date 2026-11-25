@@ -14,10 +14,13 @@ from joyflow.services.keyboard import (
 )
 from joyflow.services.keyboard_keys import DEFAULT_KEYS
 from joyflow.ui.keyboard_overlay import (
+    _UTILITY_ROW_INDEX,
     HOTKEY_PREFIX,
     KEYBOARD_LAYOUTS,
     MAX_KEY_LABEL,
     MAX_UTILITY_KEYS,
+    KeyboardPanel,
+    arrow_rects,
     clamp_scale,
     close_rect,
     hit_target,
@@ -99,7 +102,7 @@ def test_utility_block_wraps_every_ten_keys():
 
 def test_hit_target_round_trip_on_utility_rows():
     for flat in range(len(DEFAULT_KEYS)):
-        row = 4 + flat // 10
+        row = _UTILITY_ROW_INDEX + flat // 10
         col = flat % 10
         x0, y0, x1, y1 = key_rect(row, col)
         assert hit_target((x0 + x1) / 2, (y0 + y1) / 2, "azerty", 1.0, len(DEFAULT_KEYS)) == (
@@ -112,24 +115,27 @@ def test_hit_target_round_trip_on_utility_rows():
 def test_hit_target_reaches_wrapped_custom_keys():
     total = len(DEFAULT_KEYS) + 2
     for flat in range(len(DEFAULT_KEYS), total):
-        x0, y0, x1, y1 = key_rect(5, flat % 10)
+        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + 1, flat % 10)
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         assert hit_target(cx, cy, "azerty", 1.0, total) == ("utility", flat)
     # Sans le compte de touches, ces cases sont hors bloc.
     assert hit_target(cx, cy, "azerty") is None
 
 
-def test_special_row_sits_below_the_utility_row():
-    width = panel_size("azerty")[0]
-    count = len(DEFAULT_KEYS)
-    specials = special_rects(width, 1.0, count)
-    for rect in specials.values():
-        assert rect[1] >= key_rect(5, 0)[3], "the special row overlaps the utility row"
-    assert panel_size("azerty", 1.0, count)[1] > specials["enter"][3]
+def test_utility_block_sits_below_the_arrow_row():
+    width, height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
+    arrows = arrow_rects(width, 1.0, len(DEFAULT_KEYS))
+    for flat in range(len(DEFAULT_KEYS)):
+        x0, y0, x1, y1 = key_rect(_UTILITY_ROW_INDEX + flat // 10, flat % 10)
+        assert y0 >= max(r[3] for r in arrows.values()), (
+            "the utility block overlaps the arrow row"
+        )
+        assert y1 < height, "the utility block fits inside the panel"
 
 
-def test_extra_keys_grow_the_panel_and_push_specials_down():
-    # Nine more keys fit on the second row; the tenth starts a new one.
+def test_extra_keys_grow_the_panel_below_the_specials():
+    # The utility block is at the bottom: more keys only grow the panel
+    # downward, the special and arrow rows stay where they are.
     assert utility_row_count(len(DEFAULT_KEYS) + 9) == 2
     assert utility_row_count(len(DEFAULT_KEYS) + 10) == 3
     base_width, base_height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
@@ -138,7 +144,7 @@ def test_extra_keys_grow_the_panel_and_push_specials_down():
     assert grown_height > base_height
     base_specials = special_rects(base_width, 1.0, len(DEFAULT_KEYS))
     grown_specials = special_rects(grown_width, 1.0, len(DEFAULT_KEYS) + 10)
-    assert grown_specials["enter"][1] > base_specials["enter"][1]
+    assert grown_specials["enter"] == base_specials["enter"]
 
 
 # -- geometry ----------------------------------------------------------
@@ -177,15 +183,56 @@ def test_key_rect_tiles_the_grid_without_overlap():
 def test_special_row_sits_below_the_regular_rows():
     _, height = panel_size("azerty")
     specials = special_rects(panel_size("azerty")[0])
-    assert set(specials) == {"shift", "space", "backspace", "enter"}
+    assert set(specials) == {"esc", "shift", "space", "backspace", "enter"}
     for name, (x0, y0, x1, y1) in specials.items():
         assert x1 > x0 and y1 > y0, name
         assert y0 >= key_rect(3, 0)[3], f"{name} overlaps the letter rows"
     last = key_rect(3, 9)
     assert specials["enter"][1] >= last[3]
-    # The space bar fills what is left: wider than any fixed special key.
+    # Échap est à gauche de Maj (demande utilisateur).
+    assert specials["esc"][2] <= specials["shift"][0]
+    # The space bar fills what is left: wider than any fixed special key,
+    # but narrower than before Échap joined the row.
     assert specials["space"][1] - specials["space"][0] > specials["enter"][1] - specials["enter"][0]
     assert height > specials["enter"][3]
+
+
+def test_arrow_row_sits_below_the_specials_and_is_centered():
+    width, height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
+    arrows = arrow_rects(width, 1.0, len(DEFAULT_KEYS))
+    assert set(arrows) == {"left", "up", "down", "right"}
+    specials = special_rects(width, 1.0, len(DEFAULT_KEYS))
+    for rect in arrows.values():
+        assert rect[1] >= max(r[3] for r in specials.values()), "arrows overlap the specials"
+        assert rect[3] < height, "arrows fit inside the panel"
+    # The four keys are centered: same margins on both sides.
+    xs = [rect[0] for rect in arrows.values()]
+    assert width - max(rect[2] for rect in arrows.values()) == min(xs)
+    # Regular size: each arrow is as wide as a letter key.
+    for rect in arrows.values():
+        assert rect[2] - rect[0] == key_rect(0, 0)[2] - key_rect(0, 0)[0]
+
+
+def test_hit_target_round_trip_on_arrows():
+    width = panel_size("azerty", 1.0, len(DEFAULT_KEYS))[0]
+    for name, rect in arrow_rects(width, 1.0, len(DEFAULT_KEYS)).items():
+        cx, cy = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
+        assert hit_target(cx, cy, "azerty", 1.0, len(DEFAULT_KEYS)) == ("arrow", name)
+    # Between the arrows (gaps) and above the row: nothing.
+    gap = arrow_rects(width)["left"][2]
+    assert hit_target(gap + 2, arrow_rects(width)["left"][3] - 2, "azerty") is None
+
+
+def test_arrow_and_escape_actions_go_through_the_hotkey_channel():
+    from joyflow.ui.keyboard_overlay import _ARROW_ACTIONS, _SPECIAL_HOTKEYS
+
+    assert _ARROW_ACTIONS == {
+        "left": "hotkey:left",
+        "up": "hotkey:up",
+        "down": "hotkey:down",
+        "right": "hotkey:right",
+    }
+    assert _SPECIAL_HOTKEYS["esc"] == "hotkey:esc"
 
 
 def test_hit_target_round_trip():
@@ -239,7 +286,7 @@ class FakePanel:
         self.closed = True
 
 
-def make_overlay(*, ready: bool = True) -> tuple[KeyboardOverlay, list[FakePanel]]:
+def make_overlay(*, ready: bool = True, **kwargs) -> tuple[KeyboardOverlay, list[FakePanel]]:
     panels: list[FakePanel] = []
 
     def factory(request: KeyboardRequest) -> FakePanel:
@@ -247,7 +294,7 @@ def make_overlay(*, ready: bool = True) -> tuple[KeyboardOverlay, list[FakePanel
         panels.append(panel)
         return panel
 
-    overlay = KeyboardOverlay(window_factory=factory)
+    overlay = KeyboardOverlay(window_factory=factory, **kwargs)
     if ready:
         overlay.mark_loop_running()
     return overlay, panels
@@ -258,6 +305,39 @@ def test_open_without_ready_runtime_is_rejected():
     assert overlay.open(KeyboardOptions(), on_char=lambda c: None) is False
     assert overlay.is_open is False
     assert panels == []
+
+
+def test_open_plumbs_the_cursor_centering_callback():
+    # The controller wires ``DesktopInput.move_absolute`` so the pointer
+    # starts in the middle of the panel (gamepad-friendly).
+    centered: list[tuple[int, int]] = []
+    overlay, panels = make_overlay(center_cursor=lambda x, y: centered.append((x, y)))
+    assert overlay.open(KeyboardOptions(), on_char=lambda c: None) is True
+    assert panels[0].request.center_cursor is not None
+    panels[0].request.center_cursor(960, 540)
+    assert centered == [(960, 540)]
+    # Without a callback the request simply leaves it unset.
+    overlay, panels = make_overlay()
+    assert overlay.open(KeyboardOptions(), on_char=lambda c: None) is True
+    assert panels[0].request.center_cursor is None
+
+
+def test_panel_centering_callback_only_runs_when_wired():
+    seen: list[tuple[int, int]] = []
+    panel = KeyboardPanel(
+        "azerty",
+        on_char=lambda c: None,
+        on_close=lambda: None,
+        center_cursor=lambda x, y: seen.append((x, y)),
+    )
+    panel._center = (400, 300)  # noqa: SLF001 - set by _show in production
+    panel._move_cursor_to_center()
+    assert seen == [(400, 300)]
+    # No callback (test fakes): no effect and no error.
+    bare = KeyboardPanel("azerty", on_char=lambda c: None, on_close=lambda: None)
+    bare._center = (10, 10)  # noqa: SLF001
+    bare._move_cursor_to_center()
+    assert seen == [(400, 300)]
 
 
 def test_open_builds_the_request_with_wired_callbacks():

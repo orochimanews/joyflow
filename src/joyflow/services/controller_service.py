@@ -80,7 +80,11 @@ class ControllerService:
 
         self._picker = MacroPicker()
         self._keyboard = KeyboardOverlay(
-            on_closed=lambda: self._record("info", "keyboard", "Clavier virtuel masqué")
+            on_closed=lambda: self._record("info", "keyboard", "Clavier virtuel masqué"),
+            # When the panel shows, the pointer is moved to its middle: the
+            # keyboard is driven with the gamepad cursor. Goes through the
+            # desktop backend like every mouse move (testable).
+            center_cursor=desktop.move_absolute,
         )
 
         self._executor = RoutineExecutor(

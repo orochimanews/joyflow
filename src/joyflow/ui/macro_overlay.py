@@ -17,7 +17,6 @@ the Tcl interpreter is freed on that very thread.
 from __future__ import annotations
 
 import logging
-import math
 import threading
 from collections.abc import Callable
 
@@ -27,13 +26,15 @@ LOGGER = logging.getLogger("joyflow.ui.macro_overlay")
 
 _OPACITY = 0.88  # "un petit peu transparent": readable, barely hides the screen
 
-# Layout (canvas coordinates). One block = label on top, name underneath.
-_BLOCK_W = 150
-_BLOCK_H = 48
+# Layout (canvas coordinates). One block = a single name line, centered.
+# Blocks flow on visual rows capped at ``_MAX_COLS``; a macro marked
+# ``new_row`` in the TOML profile forces a wrap before its block.
+_BLOCK_W = 110
+_BLOCK_H = 32
 _GAP = 10
 _TITLE_H = 34
 _PAD = 14
-_MAX_COLS = 5
+_MAX_COLS = 10
 _CLOSE_SIZE = 22
 
 _POLL_MS = 40
@@ -48,15 +49,36 @@ _TEXT = "#e7ecf3"
 _MUTED = "#8b94a7"
 
 
-def grid_shape(count: int) -> tuple[int, int]:
-    """Return ``(cols, rows)`` for ``count`` blocks: near-square mosaic."""
-    cols = min(_MAX_COLS, max(1, math.ceil(math.sqrt(max(1, count)))))
-    return cols, max(1, math.ceil(count / cols))
+def layout_rows(count: int, breaks: frozenset[int] = frozenset()) -> tuple[tuple[int, ...], ...]:
+    """Group block indices ``0..count-1`` into visual rows.
+
+    A row fills up to ``_MAX_COLS`` blocks then wraps; an index listed in
+    ``breaks`` also starts a new row (macros marked ``new_row`` in the TOML).
+    """
+    rows: list[tuple[int, ...]] = []
+    current: list[int] = []
+    for index in range(count):
+        if current and index in breaks:
+            rows.append(tuple(current))
+            current = []
+        current.append(index)
+        if len(current) == _MAX_COLS:
+            rows.append(tuple(current))
+            current = []
+    if current:
+        rows.append(tuple(current))
+    return tuple(rows) or ((),)
 
 
-def panel_size(count: int) -> tuple[int, int]:
+def grid_shape(count: int, breaks: frozenset[int] = frozenset()) -> tuple[int, int]:
+    """Return ``(cols, rows)`` for ``count`` blocks: wide rows, 10 columns max."""
+    rows = layout_rows(count, breaks)
+    return max(1, max(len(row) for row in rows)), max(1, len(rows))
+
+
+def panel_size(count: int, breaks: frozenset[int] = frozenset()) -> tuple[int, int]:
     """Window size ``(width, height)`` for ``count`` blocks."""
-    cols, rows = grid_shape(count)
+    cols, rows = grid_shape(count, breaks)
     width = 2 * _PAD + cols * _BLOCK_W + (cols - 1) * _GAP
     height = _TITLE_H + rows * _BLOCK_H + (rows - 1) * _GAP + _PAD
     return width, height
@@ -69,13 +91,17 @@ def panel_origin(width: int, height: int, screen_w: int, screen_h: int) -> tuple
     return x, y
 
 
-def block_rect(index: int, count: int) -> tuple[int, int, int, int]:
+def block_rect(
+    index: int, count: int, breaks: frozenset[int] = frozenset()
+) -> tuple[int, int, int, int]:
     """Canvas rectangle ``(x0, y0, x1, y1)`` of block ``index``."""
-    cols, _ = grid_shape(count)
-    col, row = index % cols, index // cols
-    x0 = _PAD + col * (_BLOCK_W + _GAP)
-    y0 = _TITLE_H + row * (_BLOCK_H + _GAP)
-    return x0, y0, x0 + _BLOCK_W, y0 + _BLOCK_H
+    for number, blocks in enumerate(layout_rows(count, breaks)):
+        if index in blocks:
+            col, row = blocks.index(index), number
+            x0 = _PAD + col * (_BLOCK_W + _GAP)
+            y0 = _TITLE_H + row * (_BLOCK_H + _GAP)
+            return x0, y0, x0 + _BLOCK_W, y0 + _BLOCK_H
+    raise ValueError(f"block index {index} out of range for {count} blocks")
 
 
 def close_rect(width: int) -> tuple[int, int, int, int]:
@@ -85,10 +111,12 @@ def close_rect(width: int) -> tuple[int, int, int, int]:
     return x1 - _CLOSE_SIZE, cy - _CLOSE_SIZE // 2, x1, cy + _CLOSE_SIZE // 2
 
 
-def hit_block(px: int, py: int, count: int) -> int | None:
+def hit_block(
+    px: int, py: int, count: int, breaks: frozenset[int] = frozenset()
+) -> int | None:
     """Index of the block containing ``(px, py)``, or ``None``."""
     for index in range(count):
-        x0, y0, x1, y1 = block_rect(index, count)
+        x0, y0, x1, y1 = block_rect(index, count, breaks)
         if x0 <= px <= x1 and y0 <= py <= y1:
             return index
     return None
@@ -119,6 +147,11 @@ class MacroOverlayPanel:
         opacity: float = _OPACITY,
     ) -> None:
         self._macros = tuple(macros)
+        # Indices that start a new visual row: macros marked ``new_row`` in
+        # the TOML profile (a break before the first block is a no-op).
+        self._breaks = frozenset(
+            index for index, macro in enumerate(self._macros) if macro.new_row
+        ) - {0}
         self._profile = profile
         self._on_pick = on_pick
         self._on_cancel = on_cancel
@@ -210,7 +243,7 @@ class MacroOverlayPanel:
 
     def _show(self) -> None:
         count = len(self._macros)
-        width, height = panel_size(count)
+        width, height = panel_size(count, self._breaks)
         screen_w = self._root.winfo_screenwidth()
         screen_h = self._root.winfo_screenheight()
         x, y = panel_origin(width, height, screen_w, screen_h)
@@ -266,7 +299,7 @@ class MacroOverlayPanel:
         canvas = self._canvas
         canvas.delete("all")
         count = len(self._macros)
-        _, height = panel_size(count)
+        _, height = panel_size(count, self._breaks)
         # Accent frame so the panel reads as an overlay even over dark windows.
         canvas.create_rectangle(0, 0, width, height, fill=_BG, outline=_ACCENT, width=2)
         title = "Macros" + (f" · {self._profile}" if self._profile else "")
@@ -295,7 +328,7 @@ class MacroOverlayPanel:
         tag = f"block{index}"
         canvas.delete(tag)
         macro = self._macros[index]
-        x0, y0, x1, y1 = block_rect(index, len(self._macros))
+        x0, y0, x1, y1 = block_rect(index, len(self._macros), self._breaks)
         canvas.create_rectangle(
             x0, y0, x1, y1,
             fill=_BLOCK_HOVER if hover else _BLOCK,
@@ -304,18 +337,10 @@ class MacroOverlayPanel:
         )
         canvas.create_text(
             (x0 + x1) / 2,
-            y0 + _BLOCK_H * 0.38,
-            text=macro.display_name,
+            y0 + _BLOCK_H * 0.5,
+            text=macro.display_name or macro.name,
             fill=_TEXT,
             font=("Segoe UI", 10, "bold"),
-            tags=(tag,),
-        )
-        canvas.create_text(
-            (x0 + x1) / 2,
-            y0 + _BLOCK_H * 0.72,
-            text=macro.name,
-            fill=_MUTED,
-            font=("Segoe UI", 8),
             tags=(tag,),
         )
 
@@ -329,18 +354,18 @@ class MacroOverlayPanel:
         self._root.bind("<FocusOut>", self._on_focus_out)
 
     def _on_click(self, event) -> None:  # noqa: ANN001 - Tk event
-        width, _ = panel_size(len(self._macros))
+        width, _ = panel_size(len(self._macros), self._breaks)
         if _in_rect(event.x, event.y, close_rect(width)):
             self._cancel()
             return
-        index = hit_block(event.x, event.y, len(self._macros))
+        index = hit_block(event.x, event.y, len(self._macros), self._breaks)
         if index is not None:
             self._pick(index)
 
     def _on_motion(self, event) -> None:  # noqa: ANN001 - Tk event
-        width, _ = panel_size(len(self._macros))
+        width, _ = panel_size(len(self._macros), self._breaks)
         over_close = _in_rect(event.x, event.y, close_rect(width))
-        index = hit_block(event.x, event.y, len(self._macros))
+        index = hit_block(event.x, event.y, len(self._macros), self._breaks)
         self._set_hover(-1 if (index is None or over_close) else index)
         self._canvas.config(cursor="hand2" if (index is not None or over_close) else "")
 
@@ -437,6 +462,7 @@ __all__ = [
     "close_rect",
     "grid_shape",
     "hit_block",
+    "layout_rows",
     "panel_origin",
     "panel_size",
 ]

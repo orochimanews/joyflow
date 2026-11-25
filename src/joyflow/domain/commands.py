@@ -282,6 +282,12 @@ COMMANDS: dict[str, CommandSpec] = {
         example='open(target="https://example.com")',
         params=(_p("target", "str", "Chemin ou URL.", required=True),),
     ),
+    "open_root": CommandSpec(
+        name="open_root",
+        summary="Ouvre la racine du site affiché par le navigateur au premier plan.",
+        category="system",
+        example="open_root()",
+    ),
     "open_console": CommandSpec(
         name="open_console",
         summary="Ouvre une console dans le dossier affiché par l'Explorateur de fichiers.",

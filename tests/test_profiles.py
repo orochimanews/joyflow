@@ -315,6 +315,39 @@ commands = ['click(button="middle")']
     assert active == {"bound"}
 
 
+def test_action_with_empty_commands_is_kept_but_not_active(context):
+    folder = context.config.data_dir / "nocommands"
+    folder.mkdir()
+    (folder / "profile.toml").write_text('modes = ["normal"]\n', encoding="utf-8")
+    _write_actions(
+        folder,
+        """
+[[action]]
+name = "empty"
+button = "a"
+commands = []
+
+[[action]]
+name = "bound"
+button = "b"
+commands = ['click(button="left")']
+""",
+        encoding="utf-8",
+    )
+    profile = context.profiles.load("nocommands")
+    assert not profile.fatal
+    by_name = {action.name: action for action in profile.actions}
+    assert set(by_name) == {"empty", "bound"}
+    empty = by_name["empty"]
+    assert empty.commands == ()
+    assert empty.raw_commands == ()
+    assert empty.errors == ()
+    # A warning tells the user why the action stays inactive.
+    assert any("'commands' est vide" in warning for warning in profile.warnings)
+    active = {action.name for action in profile.actions_for_mode("normal")}
+    assert active == {"bound"}
+
+
 def test_unreadable_actions_file_is_fatal(context):
     folder = context.config.data_dir / "syntax"
     folder.mkdir()
@@ -511,6 +544,43 @@ commands = ["scroll_steps(amount=-3)"]
     assert [call.name for call in netflix.commands] == ["open", "key"]
     assert netflix.raw_commands[0] == 'open(target="https://netflix.com")'
     assert profile.macros[1].label == ""
+
+
+def test_macros_parse_the_new_row_hint(context):
+    _write_profile(
+        context.config.data_dir / "rows",
+        macros="""
+[[macro]]
+name = "first"
+commands = ["log(message='a')"]
+
+[[macro]]
+name = "second"
+new_row = true
+commands = ["log(message='b')"]
+""",
+    )
+    profile = context.profiles.load("rows")
+    assert profile.errors == ()
+    first, second = profile.macros
+    assert first.new_row is False
+    assert second.new_row is True
+
+
+def test_macro_new_row_must_be_a_bool(context):
+    _write_profile(
+        context.config.data_dir / "badrow",
+        macros="""
+[[macro]]
+name = "first"
+new_row = "yes"
+commands = ["log(message='a')"]
+""",
+    )
+    profile = context.profiles.load("badrow")
+    assert not profile.fatal
+    assert "'new_row' doit être true ou false" in "\n".join(profile.errors)
+    assert profile.macros[0].new_row is False
 
 
 def test_macro_errors_are_collected_not_fatal(context):

@@ -293,6 +293,8 @@ class RoutineExecutor:
             self._controls.request_app_exit(restart=True)
         elif name == "open":
             self._desktop.open_target(str(call.get("target", "")))
+        elif name == "open_root":
+            self._desktop.open_root_url()
         elif name == "open_console":
             self._desktop.open_console(str(call.get("shell", "cmd")))
         elif name == "volume":
