@@ -29,6 +29,7 @@ from joyflow.services.keyboard_keys import load_keys
 from joyflow.services.overlay import MacroPicker
 from joyflow.services.profile_store import ProfileError, ProfileStore
 from joyflow.services.settings_store import SettingsStore
+from joyflow.services.window_control import WindowControl
 from joyflow.ui.keyboard_overlay import HOTKEY_PREFIX
 
 LOGGER = logging.getLogger("joyflow.controller")
@@ -81,6 +82,9 @@ class ControllerService:
         # The picker reads the [macro_picker] settings at each open, so
         # edits in data/settings.toml apply to the next macro() command.
         self._picker = MacroPicker(settings_provider=self._settings_store.get)
+        # Show/hide requests for the main window: queued here, applied by the
+        # window poll loop (Tk calls never happen on the executor thread).
+        self._window_control = WindowControl()
         self._keyboard = KeyboardOverlay(
             on_closed=lambda: self._record("info", "keyboard", "Clavier virtuel masqué"),
             # When the panel shows, the pointer is moved to its middle: the
@@ -412,6 +416,33 @@ class ControllerService:
     @property
     def keyboard_overlay(self) -> KeyboardOverlay:
         return self._keyboard
+
+    @property
+    def window_control(self) -> WindowControl:
+        return self._window_control
+
+    # -- main window ------------------------------------------------------
+    def show_window(self, value: str = "toggle") -> bool:
+        """Show, hide or toggle the control window (``window()`` command).
+
+        ``off`` always succeeds, even in headless mode; ``on``/``toggle``
+        return False when the window loop is not running (headless mode),
+        like the virtual keyboard. The request is queued and applied by the
+        window's own poll loop, so Tk stays on its thread.
+        """
+        action = self._window_control.request(value)
+        if action is None:
+            self._record("warning", "app", "Fenêtre de contrôle indisponible (mode sans fenêtre)")
+            return False
+        if action == "hide" and self._window_control.visible is None:
+            # Nothing shown yet (headless): hiding silently succeeds.
+            return True
+        self._record(
+            "info",
+            "app",
+            "Fenêtre de contrôle affichée" if action == "show" else "Fenêtre de contrôle masquée",
+        )
+        return True
 
     # -- virtual keyboard ------------------------------------------------
     def show_keyboard(

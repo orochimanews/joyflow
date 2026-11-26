@@ -55,6 +55,8 @@ class ControlApi(Protocol):
 
     def show_keyboard(self, value: str, layout: str, scale: float, position: str) -> bool: ...
 
+    def show_window(self, value: str) -> bool: ...
+
 
 @dataclass
 class _AnalogState:
@@ -66,6 +68,22 @@ class _AnalogState:
     arrows_dir: str = ""  # hysteresis direction: "", "left" or "right"
     arrows_residual: float = 0.0
     arrows_down: str = ""  # key currently down, for the release safety net
+
+
+@dataclass
+class _WriteCycle:
+    """Armed ``write()`` cycle: which item was typed and what comes next.
+
+    The first run types ``items[index]`` and arms the cycle. While armed,
+    running the same action again erases the typed text and types the next
+    item (wrapping back to the first). Running any other action disarms the
+    cycle in :meth:`RoutineExecutor._run_chain`, committing the typed text.
+    """
+
+    action: str
+    items: tuple[str, ...]
+    index: int
+    typed: str
 
 
 class RoutineExecutor:
@@ -87,6 +105,7 @@ class RoutineExecutor:
         self._stopping = False
         self._lock = threading.RLock()
         self._analog: dict[str, _AnalogState] = {}
+        self._write_armed: _WriteCycle | None = None
         self._pressed_buttons: set[str] = set()
         self._drag_active = False
         self._cursor_speed = 1.0
@@ -160,6 +179,7 @@ class RoutineExecutor:
         with self._lock:
             self._release_hkeys()
             self._analog.clear()
+            self._write_armed = None
 
     # -- engine mode hooks --------------------------------------------
     def on_mode_entered(self, mode: str, grid: bool) -> None:
@@ -204,6 +224,7 @@ class RoutineExecutor:
             self._pressed_buttons.clear()
             self._release_hkeys()
             self._analog.clear()
+            self._write_armed = None
 
     # -- worker -------------------------------------------------------
     def _work(self) -> None:
@@ -219,16 +240,22 @@ class RoutineExecutor:
                 self._queue.task_done()
 
     def _run_chain(self, action: ActionDef) -> None:
+        # Running any other action commits the pending write cycle: what
+        # write() typed stays, and the next write() starts from the first
+        # item again.
+        with self._lock:
+            if self._write_armed is not None and self._write_armed.action != action.name:
+                self._write_armed = None
         for call in action.commands:
             try:
-                self._execute(call)
+                self._execute(call, action.name)
             except Exception as exc:  # noqa: BLE001
                 message = f"Action '{action.name}' : {call.name} a échoué ({exc})"
                 LOGGER.exception(message)
                 self._emit("error", "actions", message)
                 return
 
-    def _execute(self, call: CommandCall) -> None:
+    def _execute(self, call: CommandCall, action_name: str = "") -> None:
         name = call.name
         if name == "click":
             self._desktop.click(
@@ -252,6 +279,8 @@ class RoutineExecutor:
             self._desktop.hotkey(call.get("keys", ""))
         elif name == "text":
             self._desktop.type_text(call.get("value", ""))
+        elif name == "write":
+            self._write_cycle(action_name, call)
         elif name == "sleep":
             milliseconds = max(0, int(call.get("ms", 100)))
             if milliseconds:
@@ -318,6 +347,10 @@ class RoutineExecutor:
                 float(call.get("scale", 1.0)),
                 str(call.get("position", "center")),
             )
+        elif name == "window":
+            # Best effort like keyboard(): the service logs a warning in
+            # headless mode instead of failing the chain.
+            self._controls.show_window(str(call.get("value", "toggle")))
         elif name in {"move", "scroll"}:
             raise ValueError("commande analogique utilisée dans une action bouton")
         else:  # pragma: no cover - parser prevents this
@@ -331,6 +364,40 @@ class RoutineExecutor:
                 raise ValueError(f"macro inconnue '{macro}'")
             return
         self._controls.show_macro_picker()
+
+    def _write_cycle(self, action_name: str, call: CommandCall) -> None:
+        """Type one item of a cyclic list (the write toggle).
+
+        The first call types the first item and arms the cycle. While the
+        same action stays armed, each new call erases the typed text (one
+        backspace per character) and types the next item, wrapping back to
+        the first after the last. Any other action run disarms the cycle
+        (see ``_run_chain``), so the typed item is committed as-is.
+        """
+        raw = str(call.get("value", ""))
+        sep = str(call.get("sep", " ")) or " "
+        items = tuple(item.strip() for item in raw.split(sep) if item.strip())
+        if not items:
+            raise ValueError("write : liste vide (aucun élément dans value)")
+
+        with self._lock:
+            armed = self._write_armed
+        if armed is not None and armed.action == action_name and armed.items == items:
+            index = (armed.index + 1) % len(items)
+            self._erase_text(len(armed.typed))
+        else:
+            index = 0
+        typed = items[index]
+        self._desktop.type_text(typed)
+        with self._lock:
+            self._write_armed = _WriteCycle(
+                action=action_name, items=items, index=index, typed=typed
+            )
+
+    def _erase_text(self, count: int) -> None:
+        """Erase the typed write-cycle item with backspaces."""
+        for _ in range(count):
+            self._desktop.hotkey("backspace")
 
     def _toggle_drag(self) -> None:
         with self._lock:

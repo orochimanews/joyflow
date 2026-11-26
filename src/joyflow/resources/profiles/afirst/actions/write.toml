@@ -1,0 +1,113 @@
+# Actions du mode write (écriture cyclique).
+#
+# Le mode write est un mode toggle : Back entre, rappuyer sur Back sort.
+# Chaque write() écrit le premier élément de sa liste ; rappuyer sur la même
+# touche efface l'élément sélectionné et écrit le suivant (retour au premier
+# après le dernier). Appuyer sur n'importe quelle autre touche valide
+# l'élément sélectionné : la prochaine pression repart du premier élément.
+#
+# Exemple avec rb = a b c d : rb → "a", rb rb → "b", rb rb rb → "c"...
+
+[[action]]
+name = "write_exit"
+label = "Quitter le mode écriture"
+mode = "write"
+button = "back"
+commands = ['mode(name="normal")']
+
+[[action]]
+name = "write_abcd"
+label = "a b c d"
+mode = "write"
+button = "rb"
+commands = ['write(value="a b c d")']
+
+[[action]]
+name = "write_efgh"
+label = "e f g h"
+mode = "write"
+button = "lb"
+commands = ['write(value="e f g h")']
+
+[[action]]
+name = "write_ijkl"
+label = "i j k l"
+mode = "write"
+button = "a"
+commands = ['write(value="i j k l")']
+
+[[action]]
+name = "write_mnop"
+label = "m n o p"
+mode = "write"
+button = "b"
+commands = ['write(value="m n o p")']
+
+[[action]]
+name = "write_qrst"
+label = "q r s t"
+mode = "write"
+button = "x"
+commands = ['write(value="q r s t")']
+
+[[action]]
+name = "write_uvwxyz"
+label = "u v w x y z"
+mode = "write"
+button = "y"
+commands = ['write(value="u v w x y z")']
+
+# Chiffres, accents et ponctuation : mêmes règles de cycle que les lettres.
+
+[[action]]
+name = "write_digits"
+label = "1 à 0"
+mode = "write"
+button = "rt"
+commands = ['write(value="1 2 3 4 5 6 7 8 9 0")']
+
+[[action]]
+name = "write_accents"
+label = "é è ê à ç ù"
+mode = "write"
+button = "lt"
+commands = ['write(value="é è ê à ç ù")']
+
+[[action]]
+name = "write_rare_accents"
+label = "â ä ë ï î ô ö û ü œ"
+mode = "write"
+button = "l3"
+commands = ['write(value="â ä ë ï î ô ö û ü œ")']
+
+[[action]]
+name = "write_punctuation"
+label = ". , ? ! : ; - '"
+mode = "write"
+button = "start"
+commands = ["write(value=\". , ? ! : ; - '\")"]
+
+# Les touches ci-dessous valident aussi l'élément sélectionné (une autre
+# action interrompt le cycle) avant d'envoyer leur propre frappe.
+# dpad_up reste libre pour une liaison personnalisée.
+
+[[action]]
+name = "write_erase"
+label = "Effacer (retour arrière)"
+mode = "write"
+button = "dpad_left"
+commands = ['key(keys="backspace")']
+
+[[action]]
+name = "write_space"
+label = "Espace"
+mode = "write"
+button = "dpad_right"
+commands = ['key(keys="space")']
+
+[[action]]
+name = "write_enter"
+label = "Entrée"
+mode = "write"
+button = "dpad_down"
+commands = ['key(keys="enter")']

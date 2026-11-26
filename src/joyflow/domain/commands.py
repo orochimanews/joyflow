@@ -211,6 +211,24 @@ COMMANDS: dict[str, CommandSpec] = {
         example='text(value="Bonjour")',
         params=(_p("value", "str", "Texte à taper.", required=True),),
     ),
+    "write": CommandSpec(
+        name="write",
+        summary=(
+            "Écrit un élément d'une liste cyclique : rappuyer remplace "
+            "l'élément sélectionné, une autre touche le valide."
+        ),
+        category="keyboard",
+        example='write(value="a b c d")',
+        params=(
+            _p(
+                "value",
+                "str",
+                "Éléments (lettres ou mots) séparés par `sep`.",
+                required=True,
+            ),
+            _p("sep", "str", "Séparateur entre les éléments.", " "),
+        ),
+    ),
     "keyboard": CommandSpec(
         name="keyboard",
         summary="Affiche ou masque le clavier virtuel (touches cliquables au curseur).",
@@ -266,6 +284,13 @@ COMMANDS: dict[str, CommandSpec] = {
         summary="Active, désactive ou bascule le contrôle Joy.",
         category="control",
         example='joy(value="toggle")',
+        params=(_p("value", "str", "Action à appliquer.", "toggle", choices=("toggle", "on", "off")),),
+    ),
+    "window": CommandSpec(
+        name="window",
+        summary="Affiche ou masque la fenêtre de contrôle Joyflow.",
+        category="control",
+        example='window(value="toggle")',
         params=(_p("value", "str", "Action à appliquer.", "toggle", choices=("toggle", "on", "off")),),
     ),
     "profile": CommandSpec(

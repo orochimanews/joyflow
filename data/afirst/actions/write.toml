@@ -1,0 +1,113 @@
+# Actions du mode write (écriture cyclique).
+#
+# Chaque write() écrit le premier élément de sa liste ; rappuyer sur la même
+# touche efface l'élément sélectionné et écrit le suivant (retour au premier
+# après le dernier). Appuyer sur n'importe quelle autre touche valide
+# l'élément sélectionné : la prochaine pression repart du premier élément.
+#
+# Exemple avec rb = a b c d : rb → "a", rb rb → "b", rb rb rb → "c"...
+
+[[action]]
+name = "write_exit"
+mode = "write"
+button = "guide"
+commands = ['mode(name="normal")']
+
+[[action]]
+name = "write1"
+mode = "write"
+button = "a"
+commands = ['write(value="a b c d")']
+
+[[action]]
+name = "write2"
+mode = "write"
+button = "x"
+commands = ['write(value="e f g h")']
+
+[[action]]
+name = "write3"
+mode = "write"
+button = "y"
+commands = ['write(value="i j k l")']
+
+[[action]]
+name = "write4"
+label = "m n o p"
+mode = "write"
+button = "b"
+commands = ['write(value="m n o p")']
+
+[[action]]
+name = "write5"
+mode = "write"
+button = "lb"
+commands = ['write(value="q r s t")']
+
+[[action]]
+name = "write6"
+mode = "write"
+button = "rb"
+commands = ['write(value="u v w x y z")']
+
+
+
+[[action]]
+name = "write7"
+mode = "write"
+button = "lt"
+commands = ['write(value="1 2 3 4 5 6 7 8 9 0")']
+
+[[action]]
+name = "write8"
+mode = "write"
+button = "rt"
+commands = ['write(value="@ bonjour")']
+
+
+
+
+[[action]]
+name = "write_erase"
+mode = "write"
+button = "back"
+commands = ['key(keys="backspace")']
+
+[[action]]
+name = "write_enter"
+mode = "write"
+button = "start"
+commands = ['key(keys="space")']
+
+[[action]]
+name = "write_space"
+mode = "write"
+button = "r3"
+commands = ['key(keys="enter")']
+
+
+
+[[action]]
+name = "write_left"
+mode = "write"
+button = "dpad_left"
+commands = ['key(keys="left")']
+
+[[action]]
+name = "write_right"
+mode = "write"
+button = "dpad_right"
+commands = ['key(keys="right")']
+
+[[action]]
+name = "write_up"
+mode = "write"
+button = "dpad_up"
+commands = ['key(keys="up")']
+
+[[action]]
+name = "write_down"
+mode = "write"
+button = "dpad_down"
+commands = ['key(keys="down")']
+

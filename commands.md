@@ -172,6 +172,43 @@ Tape un texte dans la fenêtre active.
 
 Exemple : `text(value="Bonjour")`
 
+### `write`
+
+Écrit un élément d'une **liste cyclique** : le premier appui écrit le premier
+élément et le **sélectionne** ; rappuyer sur la même touche efface
+l'élément sélectionné et écrit le suivant (après le dernier, retour au
+premier) ; appuyer sur **n'importe quelle autre touche** valide l'élément
+sélectionné — la prochaine pression repart alors du premier élément.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `value` | chaîne **requise** | — | Éléments (lettres ou mots) séparés par `sep` |
+| `sep` | chaîne | `" "` (espace) | Séparateur entre les éléments |
+
+L'effacement utilise autant de ⌫ (retour arrière) que de caractères tapés :
+mots et accents sont remplacés proprement. Chaque action garde son propre
+cycle ; changer de mode ou de profil, désactiver Joy ou arrêter l'application
+réinitialisent la sélection. Combinée au mode `keyboard()` ou à un mode
+toggle dédié, elle permet d'écrire sans clavier virtuel.
+
+Exemples :
+
+```toml
+[[action]]
+name = "lettres_abcd"
+label = "a b c d"
+mode = "write"
+button = "rb"
+commands = ['write(value="a b c d")']
+
+# Des mots entiers, séparés par des virgules
+commands = ['write(value="oui, non, peut-être", sep=",")']
+```
+
+Voir le mode `write` du profil `afirst` (`actions/write.toml`) pour un
+exemple complet : entrée/sortie sur Back, cycles de lettres sur les boutons,
+espace / retour arrière / entrée sur le pad.
+
 ### `keyboard`
 
 Affiche ou masque le **clavier virtuel** : un panneau toujours au premier plan
@@ -445,6 +482,21 @@ immédiatement le glisser-déposer et les boutons maintenus.
 | Paramètre | Type | Défaut |
 |---|---|---|
 | `value` | `toggle`, `on`, `off` | `toggle` |
+
+### `window`
+
+Affiche, masque ou bascule la **fenêtre de contrôle Joyflow** elle-même
+(différent de `keyboard()` qui ouvre le clavier virtuel). Utile pour libérer
+l'écran à la manette : la fenêtre reste en arrière-plan, le contrôle Joy et les
+raccourcis continuent de fonctionner, et la commande `window(value="toggle")`
+la fait revenir. En mode `--headless`, `on`/`toggle` journalisent un
+avertissement et `off` réussit toujours.
+
+| Paramètre | Type | Défaut |
+|---|---|---|
+| `value` | `toggle`, `on`, `off` | `toggle` |
+
+Exemple : `commands = ['window(value="toggle")']`
 
 ### `profile`
 

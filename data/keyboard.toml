@@ -51,10 +51,6 @@ label = "→"
 hotkey = "right"
 
 [[keys]]
-label = "Bureau"
-hotkey = "win+d"
-
-[[keys]]
 label = "F2"
 hotkey = "F2"
 
@@ -67,48 +63,6 @@ label = "Find"
 hotkey = "ctrl+f"
 
 # ------
-
-
-[[keys]]
-label = "⏯"
-hotkey = "play_pause"
-new_row = true
-
-[[keys]]
-label = "Muet"
-hotkey = "volume_mute"
-
-[[keys]]
-label = "Vol +"
-hotkey = "volume_up"
-
-[[keys]]
-label = "Vol -"
-hotkey = "volume_down"
-
-[[keys]]
-label = "Zoom +"
-hotkey = "ctrl+="
-
-[[keys]]
-label = "Zoom -"
-hotkey = "ctrl+-"
-
-[[keys]]
-label = "Zoom 0"
-hotkey = "ctrl+0"
-
-[[keys]]
-label = "Début"
-hotkey = "home"
-
-[[keys]]
-label = "Fin"
-hotkey = "end"
-
-
-# ----
-
 
 [[keys]]
 label = "Copier"
@@ -139,7 +93,13 @@ hotkey = "ctrl+y"
 label = "Ligne"
 hotkey = "home,shift+end"
 
+[[keys]]
+label = "Begin"
+hotkey = "home"
 
+[[keys]]
+label = "End"
+hotkey = "end"
 
 # Autres idées — décommente pour les ajouter au panneau :
 #

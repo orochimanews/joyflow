@@ -1,0 +1,86 @@
+# Actions du mode "apps" (oneshot).
+#
+# Le mode apps ouvre le lanceur d'applications : chaque bouton lance une app
+# via son raccourci clavier Windows (Win + chiffre de la barre de tâche,
+# réglés dans macros.toml app1..app0). Le mode étant oneshot, le premier
+# appui déclenche l'action puis referme le mode tout seul (retour au mode
+# précédent) : pas de bouton de sortie.
+#
+# button   : bouton ou axe de la manette (voir joypad.md)
+# trigger  : press (défaut), release, hold, analog
+# commands : une ou plusieurs commandes (voir commands.md)
+
+[[action]]
+name = "app1"
+mode = "apps"
+button = "a"
+commands = ['key(keys="win+&")']
+
+[[action]]
+name = "app2"
+mode = "apps"
+button = "x"
+commands = ['key(keys="win+é")']
+
+[[action]]
+name = "app3"
+mode = "apps"
+button = "y"
+commands = ['key(keys="win+\"")']
+
+[[action]]
+name = "app4"
+mode = "apps"
+button = "b"
+commands = ["key(keys=\"win+'\")"]
+
+[[action]]
+name = "app5"
+mode = "apps"
+button = "lb"
+commands = ['key(keys="win+(")']
+
+[[action]]
+name = "app6"
+mode = "apps"
+button = "rb"
+commands = ['key(keys="win+-")']
+
+[[action]]
+name = "app7"
+mode = "apps"
+button = "lt"
+commands = ['key(keys="win+è")']
+
+[[action]]
+name = "app8"
+mode = "apps"
+button = "rt"
+commands = ['key(keys="win+_")']
+
+[[action]]
+name = "app9"
+mode = "apps"
+button = "back"
+commands = ['key(keys="win+ç")']
+
+[[action]]
+name = "app0"
+mode = "apps"
+button = "start"
+commands = ['key(keys="win+à")']
+
+
+
+
+[[actions]]
+name = "windowjoy"
+mode = "apps"
+button = "guide"
+commands = ['window(value="toggle")']
+
+[[action]]
+name = "gonormal"
+mode = "apps"
+button = "dpad_left"
+commands = ['mode(name="normal")']

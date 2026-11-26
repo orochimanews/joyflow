@@ -34,6 +34,8 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py` | `macros.toml` |
 | Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py` | — |
 | Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | — |
+| Écriture cyclique | `write()`, `_write_cycle`, `_WriteCycle` | `domain/commands.py`, `services/executor.py` | mode `write` du profil (`actions/write.toml`) |
+| Fenêtre afficher/masquer | `window()`, `WindowControl` | `services/window_control.py`, `services/controller_service.py`, `ui/window.py`, `services/executor.py` | — |
 | Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `__main__._exit_from_command` | — |
 
 ## Détails d'implémentation
@@ -155,6 +157,24 @@ action `macro:<nom>` (stats incluses) ; le coin ✕, Échap ou la perte de focus
 `macro(name="x")` court-circuite le sélecteur et soumet directement la macro
 (`ControllerService.run_macro`). Ne pas confondre avec `ui/overlay.py`
 (carré de mode Tk) — même discipline de threads (Tcl libéré sur son thread).
+
+### Écriture cyclique (`write`)
+
+`write(value="a b c d", sep=" ")` (catégorie clavier) tape un élément d'une
+liste et le **sélectionne** : rappuyer sur la même action efface l'élément tapé
+(autant d'appels `hotkey("backspace")` que de caractères) puis tape le
+suivant, avec retour au premier après le dernier. Toute **autre action
+exécutée** (`_run_chain`, comparaison `action.name`) **valide** la sélection :
+le texte tapé reste, le cycle repart du premier élément. L'état
+`RoutineExecutor._write_armed` (`_WriteCycle` : action, items, index, texte
+tapé) est déchargé par `reset_analog()` (changement de mode/profil, Joy off,
+perte de manette) et `release_all()`. `sep` découpe `value` (espaces
+superflus retirés) ; une liste vide interrompt la chaîne avec l'erreur
+« write : liste vide ». Le profil `afirst` fournit un mode `write` toggle
+(`actions/write.toml`) : Back entre/sort, RB cycle a b c d, LB e f g h,
+A i j k l, B m n o p, X q r s t, Y u v w x y z, RT les chiffres, LT les
+accents courants (é è ê à ç ù), L3 les accents rares, Start la ponctuation,
+pad ← ⌫ / → espace / ↓ entrée.
 
 ### Curseur
 

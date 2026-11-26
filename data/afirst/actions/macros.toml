@@ -9,59 +9,60 @@
 
 
 [[macro]]
-name = "app1"
-commands = ['key(keys="win+&")']
-
-[[macro]]
-name = "app2"
-commands = ['key(keys="win+é")']
-
-[[macro]]
-name = "app3"
-commands = ['key(keys="win+\"")']
-
-[[macro]]
-name = "app4"
-commands = ["key(keys=\"win+'\")"]
-
-[[macro]]
-name = "app5"
-commands = ['key(keys="win+(")']
-
-
-[[macro]]
-name = "app6"
+name = "play_pause"
+label = "⏯"
 new_row = true
-commands = ['key(keys="win+-")']
+commands = ['media(action="play_pause")']
 
 [[macro]]
-name = "app7"
-commands = ['key(keys="win+è")']
+name = "Mute"
+commands = ['volume(action="mute")']
 
 [[macro]]
-name = "app8"
-commands = ['key(keys="win+_")']
+name = "vol_down"
+label = "Vol -"
+commands = ['volume(action="down")']
 
 [[macro]]
-name = "app9"
-commands = ['key(keys="win+ç")']
+name = "vol_up"
+label = "Vol +"
+commands = ['volume(action="up")']
 
 [[macro]]
-name = "app0"
-commands = ['key(keys="win+à")']
-
-
+name = "zoom_reset"
+label = "Zoom 0"
+commands = ['key(keys="ctrl+0")']
 
 [[macro]]
-name = "console"
+name = "zoom_out"
+label = "Zoom -"
+commands = ['key(keys="ctrl+-")']
+
+[[macro]]
+name = "zoom_in"
+label = "Zoom +"
+commands = ['key(keys="ctrl+=")']
+
+# ----
+
+[[macro]]
+name = "List"
 new_row = true
+commands = ['key(keys="win+tab")']
+
+[[macro]]
+name = "Desk"
+commands = ['key(keys="win+d")']
+
+[[macro]]
+name = "Console"
 commands = ['open_console()']
 
 [[macro]]
-name = "quit_prog"
+name = "Quit_prog"
 commands = ['key(keys="alt+f4")']
 
-
+# ---
 
 [[macro]]
 name = "joy_off"
@@ -69,15 +70,15 @@ new_row = true
 commands = ['joy(value="off")']
 
 [[macro]]
-name = "refresh"
+name = "joy_refresh"
 commands = ["refresh()"]
 
 [[macro]]
-name = "restart"
+name = "joy_restart"
 commands = ["restart()"]
 
 [[macro]]
-name = "quit_joy"
+name = "joy_quit"
 commands = ["quit()"]
 
 

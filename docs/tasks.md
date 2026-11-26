@@ -151,6 +151,29 @@
       la ramène à la racine (`root_url` : `scheme://domaine/`) et l'ouvre dans
       le navigateur par défaut — `youtube.com/watch?v=x` → `youtube.com`.
       Liée à `b` dans `actions/special.toml` du profil fourni.
+- [x] Commande `window()` : affiche, masque ou bascule la fenêtre de contrôle
+      Joyflow elle-même (`value="toggle|on|off"`). La requête part du thread
+      worker de l'exécuteur vers un `WindowControl` thread-safe
+      (`services/window_control.py`) : file d'attente + état visible, appliqués
+      par la boucle de polling de la fenêtre (`ui/window.py::_poll`, `withdraw`
+      /`deiconify` sur le thread Tk uniquement). En `--headless` (ou fenêtre non
+      prête), `on`/`toggle` journalisent un avertissement et ne bloquent jamais
+      ; `off` réussit toujours. Le contrôle Joy continue en arrière-plan quand
+      la fenêtre est masquée.
+
+- [x] Commande `write()` (cycle de sélection type toggle) : une action liée à
+      `write(value="a b c d" [, sep=" "])` écrit le premier élément et le
+      sélectionne ; rappuyer sur la même touche efface l'élément tapé (autant
+      de ⌫ que de caractères) et écrit le suivant, retour au premier après le
+      dernier. Toute autre action exécutée valide la sélection (le texte tapé
+      reste), la prochaine pression repart du premier élément
+      (`RoutineExecutor._write_cycle`, état `_write_armed` déchargé par
+      `reset_analog` / `release_all` / changement d'action). Mode `write`
+      toggle ajouté au profil `afirst` (`actions/write.toml`) : entrée/sortie
+      sur Back, cycles de lettres sur RB/LB/A/B/X/Y, chiffres sur RT, accents
+      sur LT/L3, ponctuation sur Start, espace / retour arrière / entrée sur
+      le pad. Documenté dans `commands.md` et
+      `docs/features.md`.
 
 ## Prochaines étapes suggérées
 

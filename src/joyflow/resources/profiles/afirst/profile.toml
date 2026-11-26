@@ -7,9 +7,9 @@
 #               choisit une case puis le mode se referme ; aucun clic)
 #   stick     : stick utilisé par la grille ("left" ou "right")
 #   threshold : inclinaison du stick qui valide une case (0.1 à 0.95)
-description = "Souris au stick gauche, clics sur A/B/X, glisser-déposer sur Y, grille 3x3 sur L3."
+description = "Souris au stick gauche, clics sur A/B/X, glisser-déposer sur Y, grille 3x3 sur L3, mode écriture sur Back."
 default_mode = "normal"
-modes = ["normal", "grid"]
+modes = ["normal", "grid", "write"]
 
 [mode_options.grid]
 behavior = "oneshot"

@@ -20,10 +20,14 @@ def test_default_profile_is_valid(context):
     profile = context.profiles.load("afirst")
     assert profile.fatal is False
     assert profile.errors == ()
-    assert profile.modes == ("normal", "grid")
+    assert profile.modes == ("normal", "grid", "write")
     assert len(profile.actions) >= 15
     names = {action.name for action in profile.actions}
     assert {"cursor_move", "click_left", "drag_toggle", "toggle_joy"} <= names
+    # Le mode write est un mode toggle (pas oneshot, pas grille).
+    write = profile.mode_definition("write")
+    assert write.behavior == "toggle"
+    assert write.grid is False
     grid = profile.mode_definition("grid")
     assert grid.grid is True
     assert grid.oneshot is True

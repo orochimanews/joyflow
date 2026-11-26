@@ -138,6 +138,7 @@ class JoyflowWindow:
         controller = self._context.controller
         controller.macro_picker.mark_loop_running()
         controller.keyboard_overlay.mark_loop_running()
+        controller.window_control.set_visible(True)
 
     def _on_toggle_joy(self) -> None:
         if self._updating_switch:
@@ -161,9 +162,24 @@ class JoyflowWindow:
             return
         try:
             self._refresh_status()
+            self._apply_window_requests()
         except Exception:  # noqa: BLE001 - a failed refresh must not kill the loop
             LOGGER.exception("Status refresh failed")
         self._schedule_poll()
+
+    def _apply_window_requests(self) -> None:
+        """Apply ``window()`` commands queued by the executor thread."""
+        control = self._context.controller.window_control
+        for action in control.drain():
+            if self._closing or self._root is None:
+                return
+            if action == "hide":
+                self._root.withdraw()
+                control.set_visible(False)
+            elif action == "show":
+                self._root.deiconify()
+                self._root.lift()
+                control.set_visible(True)
 
     def _refresh_status(self) -> None:
         status = self._context.controller.status()

@@ -36,8 +36,8 @@ text_color = "#ffffff"
 
 [macro_picker]
 # Sélecteur de macros affiché par la commande macro() (panneau centré).
-block_width = 110   # largeur d'un bloc (60 à 320 px)
+block_width = 100   # largeur d'un bloc (60 à 320 px)
 block_height = 50   # hauteur d'un bloc (24 à 96 px)
 gap = 10            # espace entre les blocs (0 à 48 px)
-columns = 5        # colonnes max par ligne (1 à 14)
+columns = 10        # colonnes max par ligne (1 à 14)
 font_size = 12      # taille du texte des blocs (7 à 20)

@@ -107,3 +107,31 @@ def test_open_console_powershell_choice():
 def test_open_console_rejects_unknown_shell():
     with pytest.raises(CommandError):
         parse_command('open_console(shell="bash")')
+
+
+def test_parse_window_defaults_and_choices():
+    call = parse_command("window")
+    assert call.params["value"] == "toggle"
+    assert parse_command('window(value="off")').params["value"] == "off"
+    with pytest.raises(CommandError):
+        parse_command('window(value="maybe")')
+
+
+def test_parse_write_defaults():
+    call = parse_command('write(value="a b c d")')
+    assert call.name == "write"
+    assert call.params["value"] == "a b c d"
+    assert call.params["sep"] == " "
+
+
+def test_parse_write_custom_separator():
+    call = parse_command('write(value="oui, non, peut-être", sep=",")')
+    assert call.params["value"] == "oui, non, peut-être"
+    assert call.params["sep"] == ","
+
+
+def test_write_requires_value():
+    with pytest.raises(CommandError):
+        parse_command("write()")
+    with pytest.raises(CommandError):
+        parse_command('write(sep=",")')

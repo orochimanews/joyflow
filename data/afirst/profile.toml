@@ -2,9 +2,12 @@
 # Le nom du profil est le nom du dossier ; ce fichier décrit les modes.
 description = "Souris au stick gauche, défilement au stick droit, clic gauche sur A, clic milieu sur B, retour sur X, drag sur L3, grille 3x3 sur Back."
 default_mode = "normal"
-modes = ["normal", "special", "nav"]
+modes = ["normal", "special", "apps", "write", "nav"]
 
 [mode_options.special]
 # Le mode special est one shot : la première touche pressée déclenche son
 # action puis referme le mode (retour au mode précédent, sinon "normal").
+behavior = "oneshot"
+
+[mode_options.apps]
 behavior = "oneshot"

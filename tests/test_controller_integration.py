@@ -9,6 +9,7 @@ from joyflow.inputs.gamepad import FakeGamepad
 from joyflow.services.context import build_context
 from joyflow.services.keyboard import KeyboardOverlay, KeyboardRequest
 from joyflow.services.overlay import MacroPicker, OverlayRequest
+from joyflow.services.window_control import WindowControl
 from tests.conftest import wait_for
 
 
@@ -214,6 +215,45 @@ def test_keyboard_without_window_warns_and_never_blocks(config):
     finally:
         ctx.controller.stop()
         ctx.database.close()
+
+
+def test_window_without_loop_warns_and_off_always_wins(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        control = ctx.controller.window_control
+        # Tests run without a window loop: show/toggle are refused and the
+        # unavailability is logged, but the command never fails the chain.
+        assert ctx.controller.show_window("toggle") is False
+        assert ctx.controller.show_window("on") is False
+        events = ctx.database.recent_events(limit=50)
+        assert any("Fenêtre de contrôle indisponible" in event["message"] for event in events)
+        assert control.visible is None
+        # Hiding without a window succeeds silently, like the keyboard off.
+        assert ctx.controller.show_window("off") is True
+        assert control.visible is None
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_window_requests_queue_and_toggle_on_state():
+    control = WindowControl()
+    # No window loop yet: on/toggle are refused, off always wins.
+    assert control.request("toggle") is None
+    assert control.request("on") is None
+    assert control.request("off") == "hide"
+    assert control.drain() == ["hide"]
+    # Once the window marks itself visible, toggle flips the tracked state.
+    control.set_visible(True)
+    assert control.request("toggle") == "hide"
+    control.set_visible(False)
+    assert control.request("toggle") == "show"
+    assert control.request("on") == "show"
+    assert control.drain() == ["hide", "show", "show"]
+    assert control.drain() == []
 
 
 def test_keyboard_toggle_opens_types_and_closes(config):

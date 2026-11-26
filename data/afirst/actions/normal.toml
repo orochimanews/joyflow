@@ -20,7 +20,7 @@ name = "scroll"
 mode = "normal"
 button = "right_stick"
 trigger = "analog"
-commands = ['scroll(amount=16, curve=1.5, deadzone=0.2)']
+commands = ['scroll(amount=10, curve=1.5, deadzone=0.2)']
 
 [[action]]
 name = "arrows"
@@ -71,7 +71,7 @@ commands = ['key(keys="alt+left")']
 name = "guide"
 mode = "normal"
 button = "guide"
-commands = ['key(keys="win+tab")']
+commands = ['mode(name="apps")']
 
 
 [[action]]
@@ -90,7 +90,7 @@ commands = ['keyboard(value="toggle")']
 name = "arrow_left"
 mode = "normal"
 button = "dpad_left"
-commands = ['key(keys="win")']
+commands = ['mode(name="write")']
 
 [[action]]
 name = "arrow_right"

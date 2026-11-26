@@ -24,6 +24,7 @@ class FakeControls:
         self.refresh_ok = True
         self.exit_requests: list[bool] = []
         self.keyboard_calls: list[tuple[str, str, float, str]] = []
+        self.window_calls: list[str] = []
 
     def set_mode(self, name: str) -> bool:
         self.modes.append(name)
@@ -62,6 +63,10 @@ class FakeControls:
 
     def show_keyboard(self, value: str, layout: str, scale: float, position: str) -> bool:
         self.keyboard_calls.append((value, layout, scale, position))
+        return True
+
+    def show_window(self, value: str) -> bool:
+        self.window_calls.append(value)
         return True
 
 
@@ -472,6 +477,23 @@ def test_keyboard_command_passes_options_to_controls(setup):
     ]
 
 
+def test_window_command_delegates_to_controls(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action("window()"))
+    executor.submit(action('window(value="on")'))
+    executor.submit(action('window(value="off")'))
+    wait_idle(executor)
+    assert controls.window_calls == ["toggle", "on", "off"]
+
+
+def test_window_command_never_fails_the_chain(setup):
+    executor, _, controls, events = setup
+    controls.show_window = lambda value: False  # window unavailable (headless)
+    executor.submit(action('window(value="on")', 'log(message="still runs")'))
+    wait_idle(executor)
+    assert not any(level == "error" for level, _, _ in events)
+
+
 def test_refresh_quit_restart_delegate_to_controls(setup):
     executor, _, controls, _ = setup
     executor.submit(action("refresh()", "quit()", "restart()"))
@@ -488,3 +510,93 @@ def test_failed_refresh_stops_chain(setup):
     assert controls.refreshed == 1
     assert desktop.hotkeys == []
     assert any("rechargement" in message for level, _, message in events if level == "error")
+
+
+# -- write(): cycle de sélection ------------------------------------------
+
+
+def test_write_first_press_types_first_item(setup):
+    executor, desktop, _, _ = setup
+    executor.submit(action('write(value="a b c d")', name="abcd"))
+    wait_idle(executor)
+    assert desktop.texts == ["a"]
+    assert desktop.hotkeys == []
+
+
+def test_write_repress_replaces_the_selected_item(setup):
+    executor, desktop, _, _ = setup
+    letters = action('write(value="a b c d")', name="abcd")
+    for _ in range(4):
+        executor.submit(letters)
+        wait_idle(executor)
+    assert desktop.texts == ["a", "b", "c", "d"]
+    # Each replacement erases exactly the previously typed letter.
+    assert desktop.hotkeys == ["backspace", "backspace", "backspace"]
+
+
+def test_write_wraps_back_to_first_item(setup):
+    executor, desktop, _, _ = setup
+    letters = action('write(value="a b c")', name="abc")
+    for _ in range(4):
+        executor.submit(letters)
+        wait_idle(executor)
+    assert desktop.texts == ["a", "b", "c", "a"]
+
+
+def test_write_other_action_commits_the_selection(setup):
+    executor, desktop, _, _ = setup
+    letters = action('write(value="a b c")', name="abc")
+    executor.submit(letters)
+    wait_idle(executor)
+    # Another action commits: the next press restarts from the first item.
+    executor.submit(action('key(keys="space")', name="space_bar"))
+    wait_idle(executor)
+    executor.submit(letters)
+    wait_idle(executor)
+    # key() types through the hotkey channel; the cycle restarted at "a".
+    assert desktop.texts == ["a", "a"]
+    assert desktop.hotkeys == ["space"]
+
+
+def test_write_other_cycle_disarms_the_first(setup):
+    executor, desktop, _, _ = setup
+    executor.submit(action('write(value="a b c")', name="abc"))
+    wait_idle(executor)
+    executor.submit(action('write(value="x y")', name="xyz"))
+    wait_idle(executor)
+    # "abc" was disarmed by "xyz": pressing it again writes "a", not "b".
+    executor.submit(action('write(value="a b c")', name="abc"))
+    wait_idle(executor)
+    assert desktop.texts == ["a", "x", "a"]
+
+
+def test_write_words_are_erased_whole(setup):
+    executor, desktop, _, _ = setup
+    words = action('write(value="oui, non", sep=",")', name="words")
+    executor.submit(words)
+    wait_idle(executor)
+    executor.submit(words)
+    wait_idle(executor)
+    assert desktop.texts == ["oui", "non"]
+    # Three backspaces erase "oui" before "non" is typed.
+    assert desktop.hotkeys == ["backspace", "backspace", "backspace"]
+
+
+def test_write_state_cleared_by_reset_analog(setup):
+    executor, desktop, _, _ = setup
+    letters = action('write(value="a b c")', name="abc")
+    executor.submit(letters)
+    wait_idle(executor)
+    executor.reset_analog()
+    executor.submit(letters)
+    wait_idle(executor)
+    # A mode switch / disable resets the cycle like any other armed state.
+    assert desktop.texts == ["a", "a"]
+
+
+def test_write_empty_list_fails_the_chain(setup):
+    executor, desktop, _, events = setup
+    executor.submit(action('write(value="   ")', name="empty"))
+    wait_idle(executor)
+    assert desktop.texts == []
+    assert any("liste vide" in message for level, _, message in events if level == "error")
