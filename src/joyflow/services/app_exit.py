@@ -9,6 +9,7 @@ shutdown must happen elsewhere: the main entry point registers a handler, and
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -60,6 +61,15 @@ def relaunch_command() -> list[str]:
 def spawn_relauncher(delay_s: float = RESTART_DELAY_S) -> None:
     """Start a detached copy that boots after the current process exits."""
     command = relaunch_command() + ["--delay-start", str(delay_s)]
+    env = os.environ.copy()
+    if getattr(sys, "frozen", False):  # PyInstaller executable
+        # PyInstaller >= 6.10 treats a process spawned from a frozen onefile
+        # app as a worker sub-process that reuses the parent's extraction
+        # directory (_MEIxxxx). That directory is deleted when the current
+        # instance exits, so the relaunched instance crashes with
+        # ModuleNotFoundError (e.g. "_sqlite3"). PYINSTALLER_RESET_ENVIRONMENT
+        # tells the bootloader to start as a fresh top-level process instead.
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     creationflags = 0
     if sys.platform == "win32":
         creationflags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -67,6 +77,7 @@ def spawn_relauncher(delay_s: float = RESTART_DELAY_S) -> None:
     try:
         subprocess.Popen(  # noqa: S603 - fixed, self-built command line
             command,
+            env=env,
             creationflags=creationflags,
             close_fds=True,
         )

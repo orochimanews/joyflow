@@ -1,5 +1,13 @@
 # Tâches
 
+## Terminé (v0.3)
+
+- [x] Commande `jump(x=960, y=540)` : saut du curseur à des coordonnées
+      absolues de l'écran (coordonnées négatives acceptées pour un écran
+      secondaire). Spec dans `domain/commands.py`, exécution via
+      `DesktopInput.move_absolute` dans `services/executor.py`,
+      documentation dans `commands.md`.
+
 ## Terminé (v0.2 — allègement)
 
 - [x] Retrait de l'UI web : frontend Vite/JS supprimé, plus de Pywebview,

@@ -45,13 +45,13 @@ commands = ['click(button="middle")']
 [[action]]
 name = "grid"
 mode = "normal"
-button = "b"
+button = "y"
 commands = ["grid()"] 
 
 [[action]]
 name = "voice"
 mode = "normal"
-button = "y"
+button = "b"
 commands = ['key(keys="win+h")']
 
 
@@ -72,6 +72,16 @@ name = "guide"
 mode = "normal"
 button = "guide"
 commands = ['mode(name="apps")']
+
+[[action]]
+name = "share"
+mode = "normal"
+button = "share"
+commands = [
+  "jump(x=1035, y=850)",  
+  'click(button="left")',
+]
+
 
 
 [[action]]
@@ -143,11 +153,18 @@ commands = ['click(button="right")']
 
 
 
+
+# commands = [
+#    'key(keys="alt+tab")',
+#    'sleep(ms=200)',
+#    'key(keys="alt+tab")'
+# ]
+
+# commands = ['media(action="play_pause")']
+
+
 # --- Mode grille (commande one-shot) --------------------------------------
 # La commande grid() arme la grille 3x3 sans changer de mode : le curseur va
 # au centre de l'écran, une inclinaison du stick place le curseur au centre
 # de la case visée. Rappuyer sur le bouton (ou attendre 2 s) annule. Le stick
-# et le seuil se règlent dans la commande : grid(stick="right", threshold=0.6).
-
-
-# button guide ?
+# et le seuil se règlent dans la commande : grid(stick="right", threshold=0.6)

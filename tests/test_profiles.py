@@ -463,6 +463,7 @@ raw_min = 0.0
     assert profile.mapping.device_index == 2
     assert profile.mapping.buttons["a"] == 7
     assert profile.mapping.buttons["b"] == 1
+    assert profile.mapping.buttons["share"] == 15
     assert profile.mapping.axes["left_x"] == 4
     assert profile.mapping.trigger_raw_min == 0.0
 

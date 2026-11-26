@@ -64,6 +64,8 @@ class DesktopInput(Protocol):
 
     def screen_size(self) -> tuple[int, int]: ...
 
+    def mouse_position(self) -> tuple[int, int]: ...
+
     def click(self, button: str, count: int, interval_ms: int) -> None: ...
 
     def press(self, button: str) -> None: ...
@@ -134,6 +136,12 @@ class PynputDesktop:
             user32 = ctypes.windll.user32
             return int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
         return (0, 0)
+
+    def mouse_position(self) -> tuple[int, int]:
+        """Current mouse position in screen pixels."""
+        with self._lock:
+            x, y = self._mouse.position
+        return int(x), int(y)
 
     def click(self, button: str, count: int, interval_ms: int) -> None:
         from pynput.mouse import Button
@@ -332,6 +340,7 @@ class FakeDesktop:
         self.moves: list[tuple[int, int]] = []
         self.moves_absolute: list[tuple[int, int]] = []
         self.screen = screen
+        self.position = (0, 0)
         self.clicks: list[tuple[str, int]] = []
         self.pressed: list[str] = []
         self.released: list[str] = []
@@ -349,12 +358,18 @@ class FakeDesktop:
 
     def move_relative(self, dx: int, dy: int) -> None:
         self.moves.append((dx, dy))
+        x, y = self.position
+        self.position = (x + int(dx), y + int(dy))
 
     def move_absolute(self, x: int, y: int) -> None:
         self.moves_absolute.append((int(x), int(y)))
+        self.position = (int(x), int(y))
 
     def screen_size(self) -> tuple[int, int]:
         return self.screen
+
+    def mouse_position(self) -> tuple[int, int]:
+        return self.position
 
     def click(self, button: str, count: int, interval_ms: int) -> None:
         self.clicks.append((button, count))

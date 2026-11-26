@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger("joyflow.window")
 
 _POLL_MS = 500  # status refresh period; the controller status is cheap
+_MOUSE_POLL_MS = 100  # fast period used to follow the mouse position
+_TOPMOST_MS = 200  # duration of the -topmost boost used to grab the foreground
 
 
 def app_icon_path() -> str | None:
@@ -48,8 +50,8 @@ class JoyflowWindow:
         root = ctk.CTk()
         self._root = root
         root.title("Joyflow")
-        root.geometry("380x280")
-        root.minsize(340, 240)
+        root.geometry("380x310")
+        root.minsize(340, 270)
         root.resizable(True, True)
         icon = app_icon_path()
         if icon:
@@ -114,6 +116,28 @@ class JoyflowWindow:
         )
         self._warning_label.pack(fill="x", padx=14, pady=(2, 4))
 
+        # Small single row: a checkbox plus the live mouse position (x, y).
+        small_font = ctk.CTkFont(size=max(10, settings.ui.font_size - 2))
+        mouse_row = ctk.CTkFrame(frame, fg_color="transparent")
+        mouse_row.pack(fill="x", padx=14, pady=(0, 2))
+        self._mouse_position_var = ctk.BooleanVar(value=False)
+        self._mouse_position_check = ctk.CTkCheckBox(
+            mouse_row,
+            text="Position souris",
+            variable=self._mouse_position_var,
+            font=small_font,
+            command=self._on_toggle_mouse_position,
+        )
+        self._mouse_position_check.pack(side="left")
+        self._mouse_position_label = ctk.CTkLabel(
+            mouse_row,
+            text="",
+            font=small_font,
+            text_color="#8a93a5",
+            anchor="w",
+        )
+        self._mouse_position_label.pack(side="left", padx=(8, 0))
+
         quit_button = ctk.CTkButton(
             frame,
             text="Quitter",
@@ -146,6 +170,30 @@ class JoyflowWindow:
         controller = self._context.controller
         controller.set_joy(not controller.status()["joy_enabled"])
 
+    def _on_toggle_mouse_position(self) -> None:
+        if self._mouse_position_var.get():
+            self._schedule_mouse_poll()
+        else:
+            self._mouse_position_label.configure(text="")
+
+    def _schedule_mouse_poll(self) -> None:
+        if self._closing or self._root is None:
+            return
+        self._root.after(_MOUSE_POLL_MS, self._poll_mouse_position)
+
+    def _poll_mouse_position(self) -> None:
+        """Update the x,y label while the checkbox is ticked."""
+        if self._closing or self._root is None:
+            return
+        if not self._mouse_position_var.get():
+            return
+        position = self._context.controller.mouse_position()
+        if position is None:
+            self._mouse_position_label.configure(text="indisponible")
+        else:
+            self._mouse_position_label.configure(text=f"{position[0]}, {position[1]}")
+        self._schedule_mouse_poll()
+
     def _request_close(self) -> None:
         self._closing = True
         if self._root is not None:
@@ -170,16 +218,49 @@ class JoyflowWindow:
     def _apply_window_requests(self) -> None:
         """Apply ``window()`` commands queued by the executor thread."""
         control = self._context.controller.window_control
+        if self._root is not None:
+            # Restoring from the taskbar bypasses this method: re-derive the
+            # visibility from the real Tk state so "toggle" stays in sync.
+            control.set_visible(self._root.state() in ("normal", "zoomed"))
         for action in control.drain():
             if self._closing or self._root is None:
                 return
             if action == "hide":
-                self._root.withdraw()
+                # iconify() keeps the taskbar button clickable; withdraw()
+                # would remove it entirely and lose the way back.
+                self._root.iconify()
                 control.set_visible(False)
             elif action == "show":
                 self._root.deiconify()
                 self._root.lift()
+                self._bring_to_front()
                 control.set_visible(True)
+
+    def _bring_to_front(self) -> None:
+        """Actually raise the window above the foreground application.
+
+        Windows only lets the foreground process give itself focus, so a plain
+        ``lift()`` from a background process redraws the window but leaves it
+        behind the active one. Flipping ``-topmost`` on for a short moment
+        bypasses that restriction, then the attribute is restored so the
+        window behaves like a normal window again.
+        """
+        if self._root is None:
+            return
+        self._root.attributes("-topmost", True)
+        self._root.focus_force()
+        self._root.after(
+            _TOPMOST_MS,
+            self._clear_topmost,
+        )
+
+    def _clear_topmost(self) -> None:
+        if self._closing or self._root is None:
+            return
+        try:
+            self._root.attributes("-topmost", False)
+        except Exception:  # noqa: BLE001 - the window may be closing
+            LOGGER.debug("Unable to clear the topmost attribute", exc_info=True)
 
     def _refresh_status(self) -> None:
         status = self._context.controller.status()

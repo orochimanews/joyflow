@@ -21,6 +21,9 @@ class UnavailableDesktop:
     def screen_size(self) -> tuple[int, int]:
         self._fail()
 
+    def mouse_position(self) -> tuple[int, int]:
+        self._fail()
+
     def click(self, button: str, count: int, interval_ms: int) -> None:
         self._fail()
 

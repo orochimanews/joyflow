@@ -21,6 +21,10 @@ start = 7
 guide = 8
 l3 = 9
 r3 = 10
+# Bouton Share des manettes Xbox Series (sous le bouton guide).
+# Index brut 15 avec SDL ≥ 2.24 : vérifie sur la page « Manette » si ton
+# backend en remonte un autre.
+share = 15
 
 [hat]
 # Croix directionnelle lue depuis le chapeau (hat) SDL numéro 0

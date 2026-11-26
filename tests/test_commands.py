@@ -124,6 +124,32 @@ def test_parse_write_defaults():
     assert call.params["sep"] == " "
 
 
+def test_parse_jump_coordinates():
+    call = parse_command("jump(x=960, y=540)")
+    assert call.name == "jump"
+    assert call.params == {"x": 960, "y": 540}
+
+
+def test_jump_requires_coordinates():
+    with pytest.raises(CommandError):
+        parse_command("jump()")
+    with pytest.raises(CommandError):
+        parse_command("jump(x=100)")
+
+
+def test_jump_rejects_out_of_range_coordinates():
+    with pytest.raises(CommandError):
+        parse_command("jump(x=40000, y=0)")
+    with pytest.raises(CommandError):
+        parse_command("jump(x=0, y=-40000)")
+
+
+def test_jump_accepts_secondary_monitor_coordinates():
+    # Secondary monitor to the left of the primary: negative coordinates.
+    call = parse_command("jump(x=-1920, y=1080)")
+    assert call.params == {"x": -1920, "y": 1080}
+
+
 def test_parse_write_custom_separator():
     call = parse_command('write(value="oui, non, peut-être", sep=",")')
     assert call.params["value"] == "oui, non, peut-être"

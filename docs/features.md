@@ -15,6 +15,7 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Racine du site affiché | `open_root`, `root_url`, `_foreground_url` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | — |
 | Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | — |
 | Curseur analogique | `move`, `_apply_move` | `services/executor.py` | — |
+| Saut du curseur | `jump`, `move_absolute` | `domain/commands.py`, `services/executor.py`, `inputs/desktop.py` | — |
 | Molette analogique | `scroll`, `_apply_scroll` | idem | — |
 | Flèches sur stick | `stick_arrows`, `_apply_stick_arrows` | `services/executor.py` | — |
 | Drag & drop | `drag`, `drag_active` | `_toggle_drag`, `release_all` | — |
@@ -37,6 +38,7 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Écriture cyclique | `write()`, `_write_cycle`, `_WriteCycle` | `domain/commands.py`, `services/executor.py` | mode `write` du profil (`actions/write.toml`) |
 | Fenêtre afficher/masquer | `window()`, `WindowControl` | `services/window_control.py`, `services/controller_service.py`, `ui/window.py`, `services/executor.py` | — |
 | Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `__main__._exit_from_command` | — |
+| Position souris | `mouse_position` | `inputs/desktop.py`, `services/controller_service.py` | case à cocher « Position souris » de la fenêtre |
 
 ## Détails d'implémentation
 
@@ -213,7 +215,9 @@ désactivation/déconnexion/erreur appelle `release_all()`.
 ne pompe rien), l'état de la manette restait figé dès qu'une autre fenêtre que
 le terminal avait le focus. Le backend SDL effectif est journalisé à la
 connexion (`backend=XInput/RawInput/HIDAPI`) car il change l'ordre des
-axes/boutons bruts.
+axes/boutons bruts. Le bouton Share des manettes Xbox Series est exposé comme
+entrée canonique `share` (alias SDL `misc1`), index brut 15 par défaut ;
+XInput ne le remonte pas, seul RawInput/HIDAPI le fait.
 
 ### Profils
 

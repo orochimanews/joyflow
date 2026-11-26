@@ -409,6 +409,16 @@ class ControllerService:
         with self._lock:
             return self._profile
 
+    def mouse_position(self) -> tuple[int, int] | None:
+        """Live mouse position in screen pixels, or None when unavailable."""
+        if not self._desktop_available:
+            return None
+        try:
+            return self._desktop.mouse_position()
+        except Exception:  # noqa: BLE001 - a failed read must not break the UI
+            LOGGER.debug("Unable to read the mouse position", exc_info=True)
+            return None
+
     @property
     def macro_picker(self) -> MacroPicker:
         return self._picker

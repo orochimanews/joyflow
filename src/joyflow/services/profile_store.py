@@ -265,6 +265,12 @@ class ProfileStore:
             )
             macros.extend(file_macros)
             errors.extend(file_macro_errors)
+            unknown_keys = sorted(set(actions_data) - {"action", "macro"})
+            if unknown_keys:
+                warnings.append(
+                    f"{label} : section(s) inconnue(s) ignorée(s) "
+                    f"{', '.join(unknown_keys)} (attendu : [[action]] ou [[macro]])"
+                )
             raw_actions = actions_data.get("action", [])
             if not isinstance(raw_actions, list):
                 errors.append(f"{label} doit contenir des blocs [[action]]")

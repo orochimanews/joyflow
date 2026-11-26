@@ -23,6 +23,7 @@ BUTTON_NAMES: tuple[str, ...] = (
     "back",
     "start",
     "guide",
+    "share",
 )
 
 # Analog axes. Triggers are analog but can also be used as buttons through a
@@ -76,6 +77,8 @@ ALIASES: dict[str, str] = {
     "home": "guide",
     "xbox": "guide",
     "ps": "guide",
+    # SDL names the Xbox Series Share button "misc1" in its gamecontroller map
+    "misc1": "share",
 }
 
 ALIASES.update({name: name for name in INPUT_NAMES})

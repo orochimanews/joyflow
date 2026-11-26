@@ -144,6 +144,34 @@ Défilement fixe, utilisable sur un bouton.
 
 Exemple : `scroll_steps(amount=-3)`
 
+### `jump`
+
+Place le curseur à des **coordonnées absolues** de l'écran : saut instantané,
+aucun glissement intermédiaire (contrairement à `move()`, la commande n'est pas
+analogique et se déclenche sur un bouton). Les coordonnées sont exprimées en
+pixels depuis le coin haut-gauche de l'écran primaire ; des coordonnées
+négatives visent un écran secondaire placé à gauche ou au-dessus de l'écran
+principal. Pratique pour viser un bouton d'interface toujours au même endroit
+(plein écran, fenêtre maximisée).
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `x` | entier **requis** -32768..32768 | — | Coordonnée horizontale en pixels (0 = bord gauche) |
+| `y` | entier **requis** -32768..32768 | — | Coordonnée verticale en pixels (0 = bord haut) |
+
+Exemples :
+
+```toml
+# Centre d'un écran 1920x1080
+commands = ["jump(x=960, y=540)", 'click(button="left")']
+
+# Écran secondaire à gauche du principal
+commands = ["jump(x=-960, y=540)"]
+```
+
+La vitesse du curseur (`cursor.speed`) et le ratio X/Y (`cursor.x_ratio`) de
+`data/settings.toml` ne s'appliquent pas à `jump()` : le saut est direct.
+
 ## Clavier
 
 ### `key`
@@ -486,11 +514,13 @@ immédiatement le glisser-déposer et les boutons maintenus.
 ### `window`
 
 Affiche, masque ou bascule la **fenêtre de contrôle Joyflow** elle-même
-(différent de `keyboard()` qui ouvre le clavier virtuel). Utile pour libérer
-l'écran à la manette : la fenêtre reste en arrière-plan, le contrôle Joy et les
-raccourcis continuent de fonctionner, et la commande `window(value="toggle")`
-la fait revenir. En mode `--headless`, `on`/`toggle` journalisent un
-avertissement et `off` réussit toujours.
+(différent de `keyboard()` qui ouvre le clavier virtuel). Masquer **réduit**
+la fenêtre : son icône reste visible et cliquable dans la barre des tâches,
+clic dessus (ou `window(value="on")`) pour la remonter au premier plan.
+Utile pour libérer l'écran à la manette : la fenêtre reste en arrière-plan, le
+contrôle Joy et les raccourcis continuent de fonctionner, et la commande
+`window(value="toggle")` la fait revenir. En mode `--headless`, `on`/`toggle`
+journalisent un avertissement et `off` réussit toujours.
 
 | Paramètre | Type | Défaut |
 |---|---|---|

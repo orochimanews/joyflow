@@ -334,6 +334,8 @@ class RoutineExecutor:
             self._desktop.media_key(MEDIA_KEYS[action])
         elif name == "scroll_steps":
             self._desktop.scroll(int(call.get("amount", 3)))
+        elif name == "jump":
+            self._desktop.move_absolute(int(call.get("x", 0)), int(call.get("y", 0)))
         elif name == "log":
             self._emit("info", "profile", str(call.get("message", "")))
         elif name == "macro":

@@ -190,6 +190,16 @@ COMMANDS: dict[str, CommandSpec] = {
         example="scroll_steps(amount=3)",
         params=(_p("amount", "int", "Crans, positif = haut.", 3, minimum=-20, maximum=20),),
     ),
+    "jump": CommandSpec(
+        name="jump",
+        summary="Place le curseur à des coordonnées absolues de l'écran (saut instantané).",
+        category="cursor",
+        example="jump(x=960, y=540)",
+        params=(
+            _p("x", "int", "Coordonnée horizontale en pixels (0 = bord gauche).", required=True, minimum=-32768, maximum=32768),
+            _p("y", "int", "Coordonnée verticale en pixels (0 = bord haut).", required=True, minimum=-32768, maximum=32768),
+        ),
+    ),
     "key": CommandSpec(
         name="key",
         summary="Appuie sur une touche ou un raccourci clavier.",

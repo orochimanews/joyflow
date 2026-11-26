@@ -1,43 +1,37 @@
-# Joyflow application settings.
-# Edit by hand while Joyflow is stopped, then run the refresh() command
-# (or restart) to apply. The app rewrites it on a profile switch.
+# Joyflow settings. Edit by hand while the app is stopped, then run the
+# refresh() command (or restart) to apply. Saved back by the app when a
+# profile switch persists the active profile.
 
 [ui]
-theme = "dark"       # "dark" or "light"
-font_size = 15       # 13 to 20
+theme = "dark"
+font_size = 15
 
 [app]
-profile = "afirst"   # folder name inside data/
+profile = "afirst"
 joy_on_start = true
 
 [cursor]
-# Multiplier appliqué à la vitesse move() du profil actif.
-# 1.0 garde la valeur du profil ; le curseur s'arrête net au relâchement du stick.
-speed = 1.0          # 0.25 à 4.0
-# Ratio largeur / hauteur : l'écran est plus large que haut.
-# 1.0 = symétrique ; 1.5 = le curseur va 1.5x plus vite en largeur qu'en hauteur.
-x_ratio = 1.5        # 0.25 à 4.0
+speed = 1.0
+x_ratio = 1.5
 
 [hotkeys]
-# Global shortcut to enable/disable Joy without the controller.
-# Empty string disables the global shortcut.
 toggle_joy = "<ctrl>+<alt>+j"
 
 [overlay]
-# Petit carré de mode, coin bas-droit de l'écran primaire.
 enabled = true
-size = 24          # côté du carré en px (12 à 160)
-margin_x = 30       # distance en px depuis le bord DROIT de l'écran
-margin_y = 80       # distance en px depuis le bord BAS (au-dessus de la barre des tâches)
-opacity = 100       # 20 à 100
-background = "#1dbf3b"    # haut du dégradé (vert Xbox)
-background_to = "#0a5a14" # bas du dégradé (vert profond)
+size = 24
+margin_x = 30
+margin_y = 80
+opacity = 100
+background = "#1dbf3b"
+background_to = "#0a5a14"
 text_color = "#ffffff"
 
+[overlay.labels]
+
 [macro_picker]
-# Sélecteur de macros affiché par la commande macro() (panneau centré).
-block_width = 100   # largeur d'un bloc (60 à 320 px)
-block_height = 50   # hauteur d'un bloc (24 à 96 px)
-gap = 10            # espace entre les blocs (0 à 48 px)
-columns = 10        # colonnes max par ligne (1 à 14)
-font_size = 12      # taille du texte des blocs (7 à 20)
+block_width = 100
+block_height = 50
+gap = 10
+columns = 10
+font_size = 12

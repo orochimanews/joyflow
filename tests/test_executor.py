@@ -360,6 +360,23 @@ def test_scroll_ignores_horizontal_axis(setup):
     assert desktop.scrolls == []
 
 
+def test_jump_moves_cursor_to_absolute_coordinates(setup):
+    executor, desktop, _, _ = setup
+    executor.submit(action("jump(x=123, y=456)", 'key(keys="ctrl+c")'))
+    wait_idle(executor)
+    assert desktop.moves_absolute == [(123, 456)]
+    assert desktop.clicks == []
+    assert desktop.pressed == []
+    assert desktop.released == []
+
+
+def test_jump_in_chain_runs_before_next_command(setup):
+    executor, desktop, _, _ = setup
+    executor.submit(action("jump(x=10, y=20)", "sleep(ms=0)", "jump(x=30, y=40)"))
+    wait_idle(executor)
+    assert desktop.moves_absolute == [(10, 20), (30, 40)]
+
+
 def test_scroll_and_stick_arrows_share_the_stick(setup):
     executor, desktop, _, _ = setup
     scroll_action = action('scroll(amount=10, curve=1.0, deadzone=0.0)', name="nav")

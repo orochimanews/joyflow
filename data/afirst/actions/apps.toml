@@ -73,14 +73,14 @@ commands = ['key(keys="win+à")']
 
 
 
-[[actions]]
+[[action]]
 name = "windowjoy"
 mode = "apps"
-button = "guide"
+button = "dpad_up"
 commands = ['window(value="toggle")']
 
 [[action]]
 name = "gonormal"
 mode = "apps"
-button = "dpad_left"
+button = "guide"
 commands = ['mode(name="normal")']

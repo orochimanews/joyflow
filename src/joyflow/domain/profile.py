@@ -157,6 +157,7 @@ class GamepadMapping:
         "guide": 8,
         "l3": 9,
         "r3": 10,
+        "share": 15,
     })
     hat_index: int = 0
     axes: dict[str, int] = field(default_factory=lambda: {

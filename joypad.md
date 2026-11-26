@@ -20,9 +20,10 @@ vérifie en direct sur la page **Manette** de l'interface.
 | `dpad_down` | Croix directionnelle bas |
 | `dpad_left` | Croix directionnelle gauche |
 | `dpad_right` | Croix directionnelle droite |
-| `back` | Select / Share |
+| `back` | Select / View (Xbox) |
 | `start` | Start / Options |
 | `guide` | Xbox / PS / Home |
+| `share` | Share (Xbox Series) |
 
 ## Axes analogiques
 
@@ -50,6 +51,7 @@ sur `lt`/`rt` fournit une valeur continue.
 | `select` | `back` |
 | `options` | `start` |
 | `home`, `xbox`, `ps` | `guide` |
+| `misc1` | `share` |
 
 ## Mapping par défaut (Xbox / XInput)
 
@@ -73,6 +75,7 @@ start = 7
 guide = 8
 l3 = 9
 r3 = 10
+share = 15
 
 [hat]
 index = 0
@@ -93,6 +96,10 @@ threshold = 0.5
 La croix directionnelle est lue depuis le hat SDL (pas des boutons bruts).
 `raw_min` indique la valeur brute d'une gâchette au repos : `-1.0` pour la
 plupart des manettes XInput, `0.0` pour certaines manettes DirectInput.
+
+Le bouton `share` (sous le bouton guide des manettes Xbox Series) remonte en
+index brut 15 avec SDL ≥ 2.24 (backend RawInput/HIDAPI) ; il n'existe pas via
+XInput. Vérifie l'index réel sur la page **Manette**.
 
 ## Adapter une manette générique
 
