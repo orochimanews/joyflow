@@ -1,5 +1,16 @@
 # Tâches
 
+## Terminé
+
+- [x] Overlays hors de Win+Tab : le carré de mode apparaissait parfois comme un
+      programme à part dans la vue des tâches (le style `WS_EX_TOOLWINDOW`
+      n'était appliqué qu'une fois, et Tk peut recréer la fenêtre wrapper en
+      perdant le style). Nouveau module partagé `ui/winstyles.py` : styles
+      réappliqués à chaque tick pour le carré, le clavier virtuel et le
+      sélecteur de macros (qui n'en avait aucun), et carré rattaché à la
+      fenêtre de contrôle (`ModeOverlay.attach_owner`) pour rester « un seul
+      programme » Joyflow dans Win+Tab.
+
 ## Terminé (v0.3)
 
 - [x] Commande `jump(x=960, y=540)` : saut du curseur à des coordonnées

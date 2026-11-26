@@ -13,6 +13,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from joyflow.paths import project_root
+from joyflow.ui.winstyles import toplevel_hwnd
 
 if TYPE_CHECKING:
     from joyflow.services.context import AppContext
@@ -60,6 +61,13 @@ class JoyflowWindow:
             except Exception:  # noqa: BLE001 - cosmetic only
                 LOGGER.debug("Unable to set the window icon", exc_info=True)
         root.protocol("WM_DELETE_WINDOW", self._request_close)
+
+        # The mode square attaches to this window: owned, it never appears as
+        # its own program in the taskbar, Alt-Tab or the Win+Tab task view.
+        try:
+            self._context.overlay.attach_owner(toplevel_hwnd(root))
+        except Exception:  # noqa: BLE001 - cosmetic only
+            LOGGER.debug("Unable to attach the overlay to the main window", exc_info=True)
 
         base_font = ctk.CTkFont(size=settings.ui.font_size)
         title_font = ctk.CTkFont(size=settings.ui.font_size + 5, weight="bold")

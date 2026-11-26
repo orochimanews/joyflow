@@ -14,17 +14,11 @@ import threading
 from collections.abc import Callable
 
 from joyflow.domain.settings import OverlaySettings, Settings
+from joyflow.ui.winstyles import apply_overlay_styles, toplevel_hwnd
 
 LOGGER = logging.getLogger("joyflow.ui.overlay")
 
 _POLL_MS = 300
-
-# GWL_EXSTYLE flags. WS_EX_TRANSPARENT (click-through) is deliberately NOT
-# used: on Windows it makes Tk's layered window fully invisible. The small
-# square therefore catches clicks in its own area but never steals focus.
-_GWL_EXSTYLE = -20
-_WS_EX_NOACTIVATE = 0x08000000
-_WS_EX_TOOLWINDOW = 0x00000080
 
 
 def label_for_mode(overlay: OverlaySettings, mode: str) -> str:
@@ -66,6 +60,10 @@ class ModeOverlay:
         self._settings: OverlaySettings = settings_provider().overlay
         self._thread: threading.Thread | None = None
         self._closing = threading.Event()
+        # HWND of the control window owning the square (set by the window
+        # thread, read by the overlay thread): owned, the square never shows
+        # up as its own program in the taskbar, Alt-Tab or Win+Tab.
+        self._owner_hwnd = 0
         # Touched by the overlay thread only, once the Tk window exists.
         self._root = None
         self._canvas = None
@@ -93,6 +91,17 @@ class ModeOverlay:
         """Live-update the square; callable from any thread (window, tests)."""
         with self._lock:
             self._settings = settings.overlay.model_copy(deep=True)
+
+    def attach_owner(self, hwnd: int) -> None:
+        """Attach the square to the Joyflow control window (any thread).
+
+        Once owned, the square is grouped with the main window: Win+Tab and
+        Alt-Tab no longer list it as a separate program. Without a control
+        window (``--headless``) the square stays unowned but still hidden
+        from the shell by its toolwindow style.
+        """
+        with self._lock:
+            self._owner_hwnd = int(hwnd or 0)
 
     # -- window thread ---------------------------------------------------
     def _run(self) -> None:
@@ -174,6 +183,9 @@ class ModeOverlay:
             text,
         )
         if key == self._rendered and self._shown:
+            # Nothing to repaint: still keep the shell styles alive, Tk can
+            # silently recreate the wrapper window and drop them.
+            self._configure_window()
             return
         self._rendered = key
 
@@ -183,9 +195,8 @@ class ModeOverlay:
         self._root.geometry(f"{size}x{size}+{x}+{y}")
         self._root.attributes("-alpha", alpha)
         self._draw(text, overlay, size)
+        self._configure_window()
         if not self._shown:
-            # Apply the extra styles while the window is still hidden.
-            self._configure_window()
             self._root.deiconify()
             self._shown = True
 
@@ -208,25 +219,13 @@ class ModeOverlay:
         )
 
     def _configure_window(self) -> None:
-        """Keep the square out of the taskbar and away from keyboard focus."""
+        """Keep the square out of the taskbar, Alt-Tab and Win+Tab, owned by
+        the control window when there is one."""
         try:
-            user32 = ctypes.windll.user32
-            hwnd = int(user32.GetParent(self._root.winfo_id()) or self._root.winfo_id())
-            style = user32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE)
-            user32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, style | _WS_EX_NOACTIVATE | _WS_EX_TOOLWINDOW)
-            _SWP_FRAMECHANGED = 0x0020
-            _SWP_NOMOVE = 0x0002
-            _SWP_NOSIZE = 0x0001
-            _SWP_NOZORDER = 0x0004
-            _SWP_NOACTIVATE = 0x0010
-            user32.SetWindowPos(
-                hwnd,
-                0,
-                0,
-                0,
-                0,
-                0,
-                _SWP_FRAMECHANGED | _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE,
+            with self._lock:
+                owner = self._owner_hwnd
+            apply_overlay_styles(
+                toplevel_hwnd(self._root), owner_hwnd=owner, no_activate=True
             )
         except Exception:  # noqa: BLE001 - purely cosmetic window styles
             LOGGER.debug("Overlay window styles not applied", exc_info=True)

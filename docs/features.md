@@ -51,8 +51,15 @@ actif (`overlay.labels[mode]`, sinon première lettre), positionnée
 `margin_x`/`margin_y` px du coin bas-droit de l'écran primaire (DPI-aware par
 thread). Un poll toutes les 300 ms lit `controller.status()` : mode, taille,
 marges, opacité (réduite à 40 % si Joy est désactivé) et couleurs sont
-réappliquées sans redémarrage (édition du TOML + `refresh()`). `WS_EX_NOACTIVATE`/`WS_EX_TOOLWINDOW`
-évitent de voler le focus et l'entrée dans la barre des tâches.
+réappliquées sans redémarrage (édition du TOML + `refresh()`). Les styles
+shell partagés (`WS_EX_NOACTIVATE`/`WS_EX_TOOLWINDOW`) vivent dans
+`ui/winstyles.py` : ils sont réappliqués à chaque tick (Tk peut recréer
+silencieusement la fenêtre wrapper en cours de route et les perdre) et
+empêchent le carré de voler le focus et d'entrer dans la barre des tâches,
+Alt-Tab et Win+Tab. La fenêtre de contrôle s'en déclare propriétaire
+(`ModeOverlay.attach_owner()`, `GWL_HWNDPARENT`) : le carré reste ainsi « un
+seul programme » Joyflow dans Win+Tab, et se cache avec elle si elle est
+minimisée. En `--headless`, il reste non possédé mais invisible du shell.
 **`WS_EX_TRANSPARENT` (clics traversants) est volontairement écarté** : sous
 Windows il rend la fenêtre Tk entièrement invisible — le petit carré intercepte
 donc les clics dans sa zone. Échec de Tk/d'affichage : simple avertissement en

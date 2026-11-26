@@ -35,6 +35,8 @@ import math
 import threading
 from collections.abc import Callable
 
+from joyflow.ui.winstyles import apply_overlay_styles, toplevel_hwnd
+
 LOGGER = logging.getLogger("joyflow.ui.keyboard_overlay")
 
 _OPACITY = 0.92  # readable over bright windows, still shows what is behind
@@ -517,44 +519,21 @@ class KeyboardPanel:
             return 0
 
     def _ensure_no_activate(self) -> None:
-        """Keep ``WS_EX_NOACTIVATE`` on the wrapper window, and never hold the
-        focus: clicking a key must not move the focus away from the window
-        being typed into, or the typed characters would land in the panel."""
+        """Keep ``WS_EX_TOOLWINDOW`` and ``WS_EX_NOACTIVATE`` on the wrapper
+        window, and never hold the focus: clicking a key must not move the
+        focus away from the window being typed into, or the typed characters
+        would land in the panel."""
         root = self._root
         if root is None:
             return
         try:
             import ctypes
 
-            _GWL_EXSTYLE = -20
-            _WS_EX_NOACTIVATE = 0x08000000
-            _WS_EX_TOOLWINDOW = 0x00000080
-            _SWP_FRAMECHANGED = 0x0020
-            _SWP_NOMOVE = 0x0002
-            _SWP_NOSIZE = 0x0001
-            _SWP_NOZORDER = 0x0004
-            _SWP_NOACTIVATE = 0x0010
-            user32 = ctypes.windll.user32
-            hwnd = int(user32.GetParent(root.winfo_id()) or root.winfo_id())
+            hwnd = toplevel_hwnd(root)
             if not hwnd:
                 return
-            wanted = _WS_EX_NOACTIVATE | _WS_EX_TOOLWINDOW
-            style = user32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE)
-            if style & wanted != wanted:
-                user32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, style | wanted)
-                user32.SetWindowPos(
-                    hwnd,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    _SWP_FRAMECHANGED
-                    | _SWP_NOMOVE
-                    | _SWP_NOSIZE
-                    | _SWP_NOZORDER
-                    | _SWP_NOACTIVATE,
-                )
+            apply_overlay_styles(hwnd, no_activate=True)
+            user32 = ctypes.windll.user32
             if self._fg_before and user32.GetForegroundWindow() == hwnd:
                 self._restore_foreground(user32, hwnd)
         except Exception:  # noqa: BLE001 - purely cosmetic window styles

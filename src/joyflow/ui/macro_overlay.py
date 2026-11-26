@@ -22,6 +22,7 @@ from collections.abc import Callable
 
 from joyflow.domain.profile import MacroDef
 from joyflow.domain.settings import MacroPickerSettings
+from joyflow.ui.winstyles import apply_overlay_styles, toplevel_hwnd
 
 LOGGER = logging.getLogger("joyflow.ui.macro_overlay")
 
@@ -257,10 +258,27 @@ class MacroOverlayPanel:
         if self._closing.is_set():
             self._shutdown()
             return
+        # Tk can recreate the wrapper window while the map settles, silently
+        # dropping the toolwindow style: re-check it on every tick (cheap).
+        self._ensure_toolwindow()
         try:
             self._root.after(_POLL_MS, self._pump)
         except Exception:  # noqa: BLE001 - the window is already gone
             pass
+
+    def _ensure_toolwindow(self) -> None:
+        """Keep the panel out of the taskbar, Alt-Tab and Win+Tab.
+
+        No ``WS_EX_NOACTIVATE`` here: unlike the other overlays the picker
+        deliberately takes the focus to receive Escape and clicks.
+        """
+        root = self._root
+        if root is None:
+            return
+        try:
+            apply_overlay_styles(toplevel_hwnd(root), no_activate=False)
+        except Exception:  # noqa: BLE001 - purely cosmetic window styles
+            LOGGER.debug("Macro panel window styles not applied", exc_info=True)
 
     def _show(self) -> None:
         count = len(self._macros)
