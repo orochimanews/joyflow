@@ -14,13 +14,22 @@ import logging
 import queue
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from joyflow.domain.commands import CommandCall
 from joyflow.domain.pointer import accumulate, apply_curve, radial_deadzone, smooth_velocity
 from joyflow.domain.profile import ActionDef
+from joyflow.domain.settings import Settings
 from joyflow.inputs.desktop import MEDIA_KEYS, VOLUME_KEYS, DesktopInput
+from joyflow.inputs.tobii import (
+    GazeCoordinates,
+    GazeTracker,
+    TobiiStreamEngine,
+    read_gaze_coordinates,
+)
 
 LOGGER = logging.getLogger("joyflow.executor")
 
@@ -94,11 +103,16 @@ class RoutineExecutor:
         *,
         on_action=None,
         on_event=None,
+        gaze: GazeTracker | None = None,
+        settings_provider: Callable[[], Settings] | None = None,
     ) -> None:
         self._desktop = desktop
         self._controls = controls
         self._on_action = on_action
         self._on_event = on_event
+        self._gaze = gaze
+        self._settings_provider = settings_provider or Settings
+        self._last_gaze: GazeCoordinates | None = None
         self._queue: queue.Queue[ActionDef | None] = queue.Queue(maxsize=MAX_QUEUE_SIZE)
         self._worker = threading.Thread(target=self._work, name="joyflow-actions", daemon=True)
         self._started = False
@@ -125,7 +139,15 @@ class RoutineExecutor:
             pass
         if self._started:
             self._worker.join(timeout=1.0)
+        if self._gaze is not None:
+            self._gaze.close()
         self.release_all()
+
+    @property
+    def last_gaze(self) -> GazeCoordinates | None:
+        """Most recent gaze coordinates captured by ``tobii()`` or ``tobii_coords()``."""
+        with self._lock:
+            return self._last_gaze
 
     @property
     def drag_active(self) -> bool:
@@ -336,6 +358,10 @@ class RoutineExecutor:
             self._desktop.scroll(int(call.get("amount", 3)))
         elif name == "jump":
             self._desktop.move_absolute(int(call.get("x", 0)), int(call.get("y", 0)))
+        elif name == "tobii":
+            self._run_tobii(call, move_cursor=True)
+        elif name == "tobii_coords":
+            self._run_tobii(call, move_cursor=False)
         elif name == "log":
             self._emit("info", "profile", str(call.get("message", "")))
         elif name == "macro":
@@ -357,6 +383,60 @@ class RoutineExecutor:
             raise ValueError("commande analogique utilisée dans une action bouton")
         else:  # pragma: no cover - parser prevents this
             raise ValueError(f"commande inconnue '{name}'")
+
+    def _get_gaze_tracker(self, dll_path: str) -> GazeTracker:
+        with self._lock:
+            if self._gaze is None:
+                resolved = Path(dll_path) if dll_path else None
+                self._gaze = TobiiStreamEngine(dll_path=resolved)
+            return self._gaze
+
+    def _capture_gaze(self, call: CommandCall) -> GazeCoordinates:
+        tobii_cfg = self._settings_provider().tobii
+        if not tobii_cfg.enabled:
+            raise RuntimeError("Tobii est désactivé dans settings.toml")
+
+        timeout_raw = call.get("timeout")
+        timeout_ms = tobii_cfg.timeout_ms if timeout_raw is None else int(timeout_raw)
+        clamp_raw = call.get("clamp")
+        clamp = tobii_cfg.clamp if clamp_raw is None else bool(clamp_raw)
+
+        tracker = self._get_gaze_tracker(tobii_cfg.dll_path)
+        screen_w, screen_h = self._desktop.screen_size()
+        coords = read_gaze_coordinates(
+            tracker,
+            (screen_w, screen_h),
+            timeout_ms=timeout_ms,
+            clamp=clamp,
+        )
+        px = coords.px + tobii_cfg.offset_x
+        py = coords.py + tobii_cfg.offset_y
+        if clamp and screen_w > 0 and screen_h > 0:
+            px = max(0, min(screen_w - 1, px))
+            py = max(0, min(screen_h - 1, py))
+
+        adjusted = GazeCoordinates(
+            px=px,
+            py=py,
+            norm_x=coords.norm_x,
+            norm_y=coords.norm_y,
+            timestamp_us=coords.timestamp_us,
+        )
+        with self._lock:
+            self._last_gaze = adjusted
+        return adjusted
+
+    def _run_tobii(self, call: CommandCall, *, move_cursor: bool) -> None:
+        coords = self._capture_gaze(call)
+        if move_cursor:
+            self._desktop.move_absolute(coords.px, coords.py)
+            return
+        if bool(call.get("log", True)):
+            self._emit(
+                "info",
+                "tobii",
+                f"Regard Tobii : ({coords.px}, {coords.py}) [{coords.norm_x:.3f}, {coords.norm_y:.3f}]",
+            )
 
     def _run_macro(self, call: CommandCall) -> None:
         macro_name = call.get("name")

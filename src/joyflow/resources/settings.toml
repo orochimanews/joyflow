@@ -45,3 +45,12 @@ block_height = 32   # height of one block (24 to 96 px)
 gap = 10            # space between blocks (0 to 48 px)
 columns = 10        # maximum blocks per visual row (1 to 14)
 font_size = 10      # label text size (7 to 20)
+
+[tobii]
+# Tobii Eye Tracker integration via tobii_stream_engine.dll.
+enabled = true
+timeout_ms = 200    # max wait for a gaze sample (20 to 2000 ms)
+clamp = true        # keep cursor inside primary screen bounds
+offset_x = 0        # horizontal pixel calibration offset (-500 to 500)
+offset_y = 0        # vertical pixel calibration offset (-500 to 500)
+dll_path = ""       # optional custom path to tobii_stream_engine.dll

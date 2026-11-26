@@ -200,6 +200,56 @@ COMMANDS: dict[str, CommandSpec] = {
             _p("y", "int", "Coordonnée verticale en pixels (0 = bord haut).", required=True, minimum=-32768, maximum=32768),
         ),
     ),
+    "tobii": CommandSpec(
+        name="tobii",
+        summary="Déplace le curseur à l'endroit regardé via Tobii Eye Tracker.",
+        category="cursor",
+        example="tobii()",
+        params=(
+            _p(
+                "timeout",
+                "int",
+                "Délai maximal d'attente d'un point de regard en ms (défaut : settings.toml).",
+                None,
+                minimum=20,
+                maximum=2000,
+            ),
+            _p(
+                "clamp",
+                "bool",
+                "Limite les coordonnées à l'écran (défaut : settings.toml).",
+                None,
+            ),
+        ),
+    ),
+    "tobii_coords": CommandSpec(
+        name="tobii_coords",
+        summary="Récupère les coordonnées du regard Tobii sans déplacer le curseur.",
+        category="cursor",
+        example="tobii_coords()",
+        params=(
+            _p(
+                "timeout",
+                "int",
+                "Délai maximal d'attente d'un point de regard en ms (défaut : settings.toml).",
+                None,
+                minimum=20,
+                maximum=2000,
+            ),
+            _p(
+                "clamp",
+                "bool",
+                "Limite les coordonnées à l'écran (défaut : settings.toml).",
+                None,
+            ),
+            _p(
+                "log",
+                "bool",
+                "Journalise les coordonnées récupérées.",
+                True,
+            ),
+        ),
+    ),
     "key": CommandSpec(
         name="key",
         summary="Appuie sur une touche ou un raccourci clavier.",

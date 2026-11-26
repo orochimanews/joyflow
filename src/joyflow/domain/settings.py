@@ -81,6 +81,22 @@ class MacroPickerSettings(BaseModel):
     font_size: int = Field(default=10, ge=7, le=20)
 
 
+class TobiiSettings(BaseModel):
+    """Tobii Eye Tracker settings used by ``tobii()`` and ``tobii_coords()``."""
+
+    enabled: bool = True
+    timeout_ms: int = Field(default=200, ge=20, le=2000)
+    clamp: bool = True
+    offset_x: int = Field(default=0, ge=-500, le=500)
+    offset_y: int = Field(default=0, ge=-500, le=500)
+    dll_path: str = ""
+
+    @field_validator("dll_path")
+    @classmethod
+    def _strip_dll_path(cls, value: str) -> str:
+        return value.strip()
+
+
 class Settings(BaseModel):
     ui: UISettings = Field(default_factory=UISettings)
     app: AppSettings = Field(default_factory=AppSettings)
@@ -88,6 +104,7 @@ class Settings(BaseModel):
     hotkeys: HotkeySettings = Field(default_factory=HotkeySettings)
     overlay: OverlaySettings = Field(default_factory=OverlaySettings)
     macro_picker: MacroPickerSettings = Field(default_factory=MacroPickerSettings)
+    tobii: TobiiSettings = Field(default_factory=TobiiSettings)
 
     @field_validator("app")
     @classmethod

@@ -172,6 +172,32 @@ commands = ["jump(x=-960, y=540)"]
 La vitesse du curseur (`cursor.speed`) et le ratio X/Y (`cursor.x_ratio`) de
 `data/settings.toml` ne s'appliquent pas à `jump()` : le saut est direct.
 
+### `tobii`
+
+Déplace le curseur à l'endroit regardé via **Tobii Eye Tracker** (`tobii_stream_engine.dll`).
+Les paramètres par défaut et les décalages de calibration (`offset_x`, `offset_y`)
+se règlent dans la section `[tobii]` de `data/settings.toml`.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `timeout` | entier 20..2000 | `settings.toml` (`200`) | Délai maximal d'attente en ms |
+| `clamp` | booléen | `settings.toml` (`true`) | Limite les coordonnées à l'écran |
+
+Exemples : `tobii()`, `tobii(timeout=300)`
+
+### `tobii_coords`
+
+Récupère les coordonnées du regard Tobii (pixels et normalisées) **sans déplacer
+le curseur**, les mémorise pour exploitation ultérieure et les journalise.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `timeout` | entier 20..2000 | `settings.toml` (`200`) | Délai maximal d'attente en ms |
+| `clamp` | booléen | `settings.toml` (`true`) | Limite les coordonnées à l'écran |
+| `log` | booléen | `true` | Journalise les coordonnées récupérées |
+
+Exemples : `tobii_coords()`, `tobii_coords(log=false)`
+
 ## Clavier
 
 ### `key`

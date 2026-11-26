@@ -617,3 +617,99 @@ def test_write_empty_list_fails_the_chain(setup):
     wait_idle(executor)
     assert desktop.texts == []
     assert any("liste vide" in message for level, _, message in events if level == "error")
+
+
+class _StubGaze:
+    def __init__(self, sample):
+        self.sample = sample
+        self.closed = False
+        self.timeouts: list[int] = []
+
+    def read_gaze(self, timeout_ms: int = 200):
+        self.timeouts.append(timeout_ms)
+        return self.sample
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_tobii_moves_cursor_and_applies_settings_offsets():
+    from joyflow.domain.settings import Settings
+    from joyflow.inputs.tobii import GazeSample
+
+    desktop = FakeDesktop()
+    controls = FakeControls()
+    events: list[tuple[str, str, str]] = []
+    gaze = _StubGaze(GazeSample(x=0.5, y=0.5, timestamp_us=100, valid=True))
+    settings = Settings.model_validate({"tobii": {"timeout_ms": 350, "offset_x": 10, "offset_y": -20}})
+    executor = RoutineExecutor(
+        desktop,
+        controls,
+        on_event=lambda lvl, cat, msg: events.append((lvl, cat, msg)),
+        gaze=gaze,
+        settings_provider=lambda: settings,
+    )
+    executor.start()
+    try:
+        executor.submit(action("tobii()", name="gaze_move"))
+        wait_idle(executor)
+        assert gaze.timeouts == [350]
+        assert desktop.moves_absolute[-1] == (970, 520)
+        assert executor.last_gaze is not None
+        assert (executor.last_gaze.px, executor.last_gaze.py) == (970, 520)
+    finally:
+        executor.stop()
+    assert gaze.closed
+
+
+def test_tobii_coords_stores_and_logs_without_moving_cursor():
+    from joyflow.inputs.tobii import GazeSample
+
+    desktop = FakeDesktop()
+    controls = FakeControls()
+    events: list[tuple[str, str, str]] = []
+    gaze = _StubGaze(GazeSample(x=0.25, y=0.5, timestamp_us=200, valid=True))
+    executor = RoutineExecutor(
+        desktop,
+        controls,
+        on_event=lambda lvl, cat, msg: events.append((lvl, cat, msg)),
+        gaze=gaze,
+    )
+    executor.start()
+    try:
+        executor.submit(action("tobii_coords(timeout=120)", name="gaze_read"))
+        wait_idle(executor)
+        assert gaze.timeouts == [120]
+        assert desktop.moves_absolute == []
+        assert executor.last_gaze is not None
+        assert executor.last_gaze.px == 480
+        assert executor.last_gaze.py == 540
+        assert any(cat == "tobii" and "(480, 540)" in msg for _, cat, msg in events)
+    finally:
+        executor.stop()
+
+
+def test_tobii_disabled_in_settings_reports_error():
+    from joyflow.domain.settings import Settings
+    from joyflow.inputs.tobii import GazeSample
+
+    desktop = FakeDesktop()
+    controls = FakeControls()
+    events: list[tuple[str, str, str]] = []
+    gaze = _StubGaze(GazeSample(x=0.5, y=0.5, timestamp_us=1, valid=True))
+    settings = Settings.model_validate({"tobii": {"enabled": False}})
+    executor = RoutineExecutor(
+        desktop,
+        controls,
+        on_event=lambda lvl, cat, msg: events.append((lvl, cat, msg)),
+        gaze=gaze,
+        settings_provider=lambda: settings,
+    )
+    executor.start()
+    try:
+        executor.submit(action("tobii()", name="gaze_off"))
+        wait_idle(executor)
+        assert desktop.moves_absolute == []
+        assert any(lvl == "error" and "désactivé" in msg for lvl, _, msg in events)
+    finally:
+        executor.stop()

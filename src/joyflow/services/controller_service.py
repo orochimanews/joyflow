@@ -98,6 +98,7 @@ class ControllerService:
             controls=self,
             on_action=database.record_action,
             on_event=self._record,
+            settings_provider=self._settings_store.get,
         )
         self._hotkeys = GlobalHotkeyManager(self.toggle_joy)
 

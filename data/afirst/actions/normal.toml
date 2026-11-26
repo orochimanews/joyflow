@@ -43,10 +43,12 @@ button = "x"
 commands = ['click(button="middle")']
 
 [[action]]
-name = "grid"
+name = "tobii"
 mode = "normal"
 button = "y"
-commands = ["grid()"] 
+commands = ["tobii()"]
+# commands = ["grid()"]
+
 
 [[action]]
 name = "voice"

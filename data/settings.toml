@@ -35,3 +35,11 @@ block_height = 50
 gap = 10
 columns = 10
 font_size = 12
+
+[tobii]
+enabled = true
+timeout_ms = 200
+clamp = true
+offset_x = 0
+offset_y = 0
+dll_path = ""
