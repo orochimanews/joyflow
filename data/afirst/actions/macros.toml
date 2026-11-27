@@ -88,6 +88,14 @@ name = "Stop_dev"
 label = "Ctrl+C"
 commands = ['key(keys="ctrl+c")']
 
+[[macro]]
+name = "Back"
+commands = ['open(target="https://localhost:3000")']
+
+[[macro]]
+name = "Front"
+commands = ['open(target="https://localhost:5173")']
+
 # ---
 
 [[macro]]
@@ -106,6 +114,37 @@ commands = ['key(keys="ctrl+m")']
 [[macro]]
 name = "screenshot"
 commands = ['key(keys="win+print_screen")']
+
+# ---
+
+[[macro]]
+name = "Youtube"
+new_row = true
+commands = ['open(target="https://www.youtube.com")']
+
+[[macro]]
+name = "Gmail"
+commands = ['open(target="https://gmail.com")']
+
+[[macro]]
+name = "X"
+commands = ['open(target="https://x.com")']
+
+[[macro]]
+name = "Hugging"
+commands = ['open(target="https://www.huggingface.com")']
+
+[[macro]]
+name = "Fal"
+commands = ['open(target="https://www.fal.ai")']
+
+[[macro]]
+name = "Opencode"
+commands = ['open(target="https://www.opencode.com")']
+
+[[macro]]
+name = "Openrouter"
+commands = ['open(target="https://www.openrouter.com")']
 
 # ---
 

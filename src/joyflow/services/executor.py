@@ -62,7 +62,9 @@ class ControlApi(Protocol):
 
     def run_macro(self, name: str) -> bool: ...
 
-    def show_keyboard(self, value: str, layout: str, scale: float, position: str) -> bool: ...
+    def show_keyboard(
+        self, value: str, layout: str, scale: float, position: str | None
+    ) -> bool: ...
 
     def show_window(self, value: str) -> bool: ...
 
@@ -368,12 +370,13 @@ class RoutineExecutor:
             self._run_macro(call)
         elif name == "keyboard":
             # Best effort like macro(): the service logs a warning in headless
-            # mode instead of failing the chain.
+            # mode instead of failing the chain. A ``position`` not given in
+            # the command stays None: the [keyboard] settings apply.
             self._controls.show_keyboard(
                 str(call.get("value", "toggle")),
                 str(call.get("layout", "azerty")),
                 float(call.get("scale", 1.0)),
-                str(call.get("position", "center")),
+                call.get("position"),
             )
         elif name == "window":
             # Best effort like keyboard(): the service logs a warning in

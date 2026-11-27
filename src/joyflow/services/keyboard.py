@@ -27,6 +27,7 @@ from joyflow.ui.keyboard_overlay import (
     MAX_UTILITY_KEYS,
     clamp_scale,
 )
+from joyflow.ui.panel_position import clean_offset
 
 LOGGER = logging.getLogger("joyflow.keyboard")
 
@@ -38,8 +39,11 @@ class KeyboardOptions:
     """Look, placement and shortcut keys, chosen for the ``keyboard()`` command.
 
     Unknown values fall back to the defaults: the parser already enforces the
-    choices, this only protects direct callers. ``utility_keys`` are the
-    ``(label, action)`` pairs of the shortcut block loaded from
+    choices, this only protects direct callers. ``x``/``y`` are the optional
+    pixel offsets from the left/top screen edges (-1 = use ``position``) and
+    ``center_cursor`` decides whether the pointer jumps to the middle of the
+    panel on show. ``utility_keys`` are the ``(label, action)`` pairs of the
+    shortcut block loaded from
     data/keyboard.toml (action already ``hotkey:``- or ``command:``-prefixed,
     or literal text)
     and ``breaks`` the indices that start a new row (``new_row = true`` in
@@ -50,6 +54,12 @@ class KeyboardOptions:
     layout: str = "azerty"
     scale: float = 1.0
     position: str = "center"
+    # Custom offsets in px from the left/top screen edges (None = use the
+    # ``position`` preset for that axis), from [keyboard] in settings.toml.
+    x: int | None = None
+    y: int | None = None
+    # Move the pointer to the middle of the panel when it shows.
+    center_cursor: bool = True
     utility_keys: tuple[tuple[str, str], ...] = ()
     breaks: frozenset[int] = frozenset()
 
@@ -59,6 +69,9 @@ class KeyboardOptions:
         if self.position not in KEYBOARD_POSITIONS:
             object.__setattr__(self, "position", "center")
         object.__setattr__(self, "scale", clamp_scale(self.scale))
+        object.__setattr__(self, "x", clean_offset(self.x))
+        object.__setattr__(self, "y", clean_offset(self.y))
+        object.__setattr__(self, "center_cursor", bool(self.center_cursor))
         object.__setattr__(self, "utility_keys", self._clean_keys())
         object.__setattr__(self, "breaks", self._clean_breaks())
 
@@ -156,7 +169,9 @@ class KeyboardOverlay:
                 options=options,
                 on_char=on_char,
                 on_close=self._panel_closed,
-                center_cursor=self._center_cursor,
+                # ``center_cursor = false`` in data/settings.toml leaves the
+                # pointer where it is (decided here, not in the panel).
+                center_cursor=self._center_cursor if options.center_cursor else None,
             )
             try:
                 window = self._window_factory(request)
@@ -225,6 +240,8 @@ class KeyboardOverlay:
             request.options.layout,
             scale=request.options.scale,
             position=request.options.position,
+            x=request.options.x,
+            y=request.options.y,
             utility_keys=request.options.utility_keys,
             breaks=request.options.breaks,
             on_char=request.on_char,

@@ -61,7 +61,9 @@ class FakeControls:
         self.macros_run.append(name)
         return name == "capture"
 
-    def show_keyboard(self, value: str, layout: str, scale: float, position: str) -> bool:
+    def show_keyboard(
+        self, value: str, layout: str, scale: float, position: str | None
+    ) -> bool:
         self.keyboard_calls.append((value, layout, scale, position))
         return True
 
@@ -488,9 +490,10 @@ def test_keyboard_command_passes_options_to_controls(setup):
     executor.submit(action('keyboard(value="off")'))
     wait_idle(executor)
     assert controls.keyboard_calls == [
-        ("toggle", "azerty", 1.0, "center"),
+        # No position in the command: None (the [keyboard] settings apply).
+        ("toggle", "azerty", 1.0, None),
         ("on", "qwerty", 1.5, "bottom"),
-        ("off", "azerty", 1.0, "center"),
+        ("off", "azerty", 1.0, None),
     ]
 
 

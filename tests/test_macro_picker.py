@@ -99,6 +99,47 @@ def test_open_carries_the_current_macro_picker_layout():
     assert panels2[0].request.layout is None
 
 
+def test_open_carries_the_placement_and_cursor_centering():
+    """[macro_picker] position/x/y and center_cursor reach the panel factory."""
+    from joyflow.domain.settings import Settings
+
+    settings = Settings.model_validate(
+        {
+            "macro_picker": {
+                "position": "bottom",
+                "x": 40,
+                "y": 120,
+                "center_cursor": True,
+            }
+        }
+    )
+    panels: list[FakePanel] = []
+
+    def factory(request: OverlayRequest) -> FakePanel:
+        panel = FakePanel(request=request)
+        panels.append(panel)
+        return panel
+
+    picker = MacroPicker(
+        window_factory=factory,
+        settings_provider=lambda: settings,
+        center_cursor=lambda x, y: None,
+    )
+    picker.mark_loop_running()
+    assert picker.open((macro("a"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is True
+    request = panels[0].request
+    assert request.position == "bottom"
+    assert request.x == 40 and request.y == 120
+    # The pointer centering runs on the panel itself, at its middle.
+    assert request.center_cursor is not None
+
+    # center_cursor = false leaves the pointer where it is.
+    settings = Settings.model_validate({"macro_picker": {"center_cursor": False}})
+    picker.cancel()
+    assert picker.open((macro("b"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is True
+    assert panels[1].request.center_cursor is None
+
+
 def test_open_twice_is_rejected_until_closed():
     picker, _ = make_picker()
     assert picker.open((macro("a"),), "afirst", on_pick=lambda m: None, on_cancel=lambda: None) is True

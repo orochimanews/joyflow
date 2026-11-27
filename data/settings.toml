@@ -35,6 +35,22 @@ block_height = 50
 gap = 10
 columns = 10
 font_size = 12
+position = "center"
+# Position custom en PIXELS depuis le bord de l'écran
+# (x = bord gauche, y = bord haut). Décommentez pour activer :
+# l'axe défini gagne sur "position", l'autre reste sur "position".
+# x = 100
+# y = 50
+center_cursor = true
+
+[keyboard]
+position = "bottom"
+# Position custom en PIXELS depuis le bord de l'écran
+# (x = bord gauche, y = bord haut). Décommentez pour activer :
+# l'axe défini gagne sur "position", l'autre reste sur "position".
+# x = 100
+# y = 640
+center_cursor = true
 
 [tobii]
 enabled = true

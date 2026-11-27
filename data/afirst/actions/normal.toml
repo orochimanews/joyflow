@@ -73,7 +73,7 @@ commands = ['key(keys="alt+left")']
 name = "guide"
 mode = "normal"
 button = "guide"
-commands = ['mode(name="apps")']
+commands = ["macro()"] 
 
 [[action]]
 name = "share"
@@ -90,7 +90,7 @@ commands = [
 name = "arrow_up"
 mode = "normal"
 button = "dpad_up"
-commands = ["macro()"] 
+commands = ['mode(name="apps")']
 
 [[action]]
 name = "arrow_down"

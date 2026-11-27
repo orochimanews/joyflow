@@ -11,6 +11,26 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+# Screen placement presets of the overlay panels (keyboard, macro picker);
+# the custom x/y offsets from data/settings.toml override them axis by axis.
+PanelPosition = Literal["center", "bottom", "top", "left", "right"]
+
+
+class PanelPlacementSettings(BaseModel):
+    """Screen placement shared by the overlay panels.
+
+    ``position`` is the named preset; when ``x``/``y`` are set they are real
+    pixel offsets measured from the LEFT screen edge and the TOP edge (they
+    override the preset for that axis — leave them out to keep the preset).
+    ``center_cursor`` moves the pointer to the middle of the panel when it
+    shows, so the gamepad cursor starts centered.
+    """
+
+    position: PanelPosition = "center"
+    x: int | None = Field(default=None, ge=0, le=10000)
+    y: int | None = Field(default=None, ge=0, le=10000)
+    center_cursor: bool = True
+
 
 class UISettings(BaseModel):
     theme: Literal["dark", "light"] = "dark"
@@ -69,8 +89,8 @@ class OverlaySettings(BaseModel):
         return cleaned
 
 
-class MacroPickerSettings(BaseModel):
-    """Layout of the macro picker panel shown by the ``macro()`` command."""
+class MacroPickerSettings(PanelPlacementSettings):
+    """Layout and placement of the macro picker panel (``macro()`` command)."""
 
     # Block size and spacing in px; blocks flow on rows capped at ``columns``.
     block_width: int = Field(default=110, ge=60, le=320)
@@ -79,6 +99,19 @@ class MacroPickerSettings(BaseModel):
     columns: int = Field(default=10, ge=1, le=14)
     # Font size (Tk points) of the block labels.
     font_size: int = Field(default=10, ge=7, le=20)
+
+
+class KeyboardSettings(PanelPlacementSettings):
+    """Placement of the virtual keyboard panel.
+
+    These are the defaults of the ``keyboard()`` command: a ``position``
+    given in the command wins, otherwise the panel uses the placement from
+    ``[keyboard]`` in ``data/settings.toml``. ``bottom`` keeps the panel "un
+    peu en bas de l'écran" (above the taskbar) unless ``x``/``y`` say
+    otherwise.
+    """
+
+    position: PanelPosition = "bottom"
 
 
 class TobiiSettings(BaseModel):
@@ -104,6 +137,7 @@ class Settings(BaseModel):
     hotkeys: HotkeySettings = Field(default_factory=HotkeySettings)
     overlay: OverlaySettings = Field(default_factory=OverlaySettings)
     macro_picker: MacroPickerSettings = Field(default_factory=MacroPickerSettings)
+    keyboard: KeyboardSettings = Field(default_factory=KeyboardSettings)
     tobii: TobiiSettings = Field(default_factory=TobiiSettings)
 
     @field_validator("app")

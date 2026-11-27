@@ -102,6 +102,43 @@ def test_macro_picker_layout_persists_and_validates(tmp_path):
         store.update({"macro_picker": {"columns": 99}})
 
 
+def test_panel_placement_persists_and_validates(tmp_path):
+    """position / x / y / center_cursor of [macro_picker] and [keyboard]."""
+    store = SettingsStore(tmp_path / "settings.toml")
+    store.load()
+    # Defaults: macro picker centered, keyboard "un peu en bas de l'écran",
+    # no custom offset (x/y unset = the named preset applies).
+    assert store.get().macro_picker.position == "center"
+    assert store.get().keyboard.position == "bottom"
+    assert store.get().keyboard.x is None and store.get().keyboard.y is None
+    assert store.get().keyboard.center_cursor is True
+
+    updated = store.update(
+        {
+            "keyboard": {"position": "center", "x": 120, "y": 640, "center_cursor": False},
+            "macro_picker": {"position": "left", "y": 90},
+        }
+    )
+    assert updated.keyboard.position == "center"
+    assert updated.keyboard.x == 120 and updated.keyboard.y == 640
+    assert updated.keyboard.center_cursor is False
+    assert updated.macro_picker.position == "left"
+    assert updated.macro_picker.x is None  # untouched default
+    reloaded = SettingsStore(tmp_path / "settings.toml").load()
+    assert reloaded.keyboard.x == 120 and reloaded.keyboard.center_cursor is False
+    # Unset x/y are not written as None into the file: the key can be
+    # added by hand later (tomli_w cannot serialize None).
+    raw = (tmp_path / "settings.toml").read_text(encoding="utf-8")
+    assert "macro_picker" in raw and "x = None" not in raw and "y = None" not in raw
+
+    with pytest.raises(ValidationError):
+        store.update({"keyboard": {"position": "diagonal"}})
+    with pytest.raises(ValidationError):
+        store.update({"keyboard": {"x": -5}})
+    with pytest.raises(ValidationError):
+        store.update({"macro_picker": {"y": 20000}})
+
+
 def test_invalid_toml_falls_back_to_defaults(tmp_path):
     path = tmp_path / "settings.toml"
     path.write_text("this is not toml = [", encoding="utf-8")

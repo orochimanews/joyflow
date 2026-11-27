@@ -82,7 +82,14 @@ class ControllerService:
 
         # The picker reads the [macro_picker] settings at each open, so
         # edits in data/settings.toml apply to the next macro() command.
-        self._picker = MacroPicker(settings_provider=self._settings_store.get)
+        self._picker = MacroPicker(
+            settings_provider=self._settings_store.get,
+            # When the panel shows, the pointer is moved to its middle: the
+            # picker is driven with the gamepad cursor. Goes through the
+            # desktop backend like every mouse move (testable). The
+            # ``center_cursor`` setting decides whether it actually runs.
+            center_cursor=desktop.move_absolute,
+        )
         # Show/hide requests for the main window: queued here, applied by the
         # window poll loop (Tk calls never happen on the executor thread).
         self._window_control = WindowControl()
@@ -462,7 +469,7 @@ class ControllerService:
         value: str = "toggle",
         layout: str = "azerty",
         scale: float = 1.0,
-        position: str = "center",
+        position: str | None = None,
     ) -> bool:
         """Show, hide or toggle the on-screen keyboard (``keyboard()`` command).
 
@@ -471,9 +478,15 @@ class ControllerService:
         keyboard stays open until the user closes it: ✕ corner, or another
         ``keyboard()`` call — pressing keys never dismisses it. The shortcut
         keys (``data/keyboard.toml``) are re-read on every open.
+
+        ``position=None`` (the command default) means "use the placement of
+        the ``[keyboard]`` section of ``data/settings.toml``": preset, custom
+        ``x``/``y`` offsets from the left/top screen edges, and whether the
+        pointer is centered on the panel when it shows.
         """
         if value == "off" or (value == "toggle" and self._keyboard.is_open):
             return self._hide_keyboard()
+        placement = self._settings_store.get().keyboard
         loaded = load_keys(self._keyboard_keys_path)
         if loaded.errors:
             self._record(
@@ -485,7 +498,10 @@ class ControllerService:
             KeyboardOptions(
                 layout=layout,
                 scale=float(scale),
-                position=position,
+                position=position if position is not None else placement.position,
+                x=placement.x,
+                y=placement.y,
+                center_cursor=placement.center_cursor,
                 utility_keys=loaded.keys,
                 breaks=loaded.breaks,
             )
@@ -577,7 +593,9 @@ class ControllerService:
                 "Aucune macro valide à afficher (macros.toml ou actions/*.toml du profil actif)",
             )
             return False
-        self._center_cursor()
+        # The cursor centering moved into the panel itself: it aims at the
+        # middle of the *panel* (placement configurable), not of the screen,
+        # and is skipped in headless mode where no panel opens.
         opened = self._picker.open(
             macros,
             profile.name if profile else "",
@@ -622,14 +640,6 @@ class ControllerService:
         )
         self._executor.submit(action)
         self._record("info", "macro", f"Macro « {macro.display_name} » lancée")
-
-    def _center_cursor(self) -> None:
-        try:
-            width, height = self._desktop.screen_size()
-            if width > 0 and height > 0:
-                self._desktop.move_absolute(width // 2, height // 2)
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Unable to center the cursor for the macro picker")
 
     # -- internals ----------------------------------------------------
     def _record(self, level: str, category: str, message: str, detail: str | None = None) -> None:

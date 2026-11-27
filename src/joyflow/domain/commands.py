@@ -298,7 +298,9 @@ COMMANDS: dict[str, CommandSpec] = {
             _p("value", "str", "Action à appliquer.", "toggle", choices=("toggle", "on", "off")),
             _p("layout", "str", "Disposition des touches.", "azerty", choices=("azerty", "qwerty")),
             _p("scale", "float", "Taille du clavier (1 = grand par défaut).", 1.0, minimum=0.5, maximum=2.0),
-            _p("position", "str", "Placement à l'écran.", "center", choices=("center", "bottom", "top", "left", "right")),
+            # Default None: the placement of [keyboard] in data/settings.toml
+            # applies unless the command gives its own position.
+            _p("position", "str", "Placement à l'écran (défaut : réglage settings.toml).", None, choices=("center", "bottom", "top", "left", "right")),
         ),
     ),
     "sleep": CommandSpec(

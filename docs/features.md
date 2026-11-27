@@ -33,8 +33,8 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Fenêtre de contrôle | `JoyflowWindow`, `run_window` | `ui/window.py` | fenêtre principale |
 | Carré de mode | `ModeOverlay`, `OverlaySettings` | `ui/overlay.py` | `[overlay]` de `settings.toml` |
 | Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py` | `macros.toml` |
-| Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py` | — |
-| Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | touches utilitaires `hotkey`/`commands`/`text` dans `data/keyboard.toml` |
+| Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py` | `[macro_picker]` de `settings.toml` (placement `position`/`x`/`y`, `center_cursor`, géométrie) |
+| Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | touches utilitaires `hotkey`/`commands`/`text` dans `data/keyboard.toml`, placement `[keyboard]` de `settings.toml` (`position`, `x`, `y`, `center_cursor`) |
 | Écriture cyclique | `write()`, `_write_cycle`, `_WriteCycle` | `domain/commands.py`, `services/executor.py` | mode `write` du profil (`actions/write.toml`) |
 | Fenêtre afficher/masquer | `window()`, `WindowControl` | `services/window_control.py`, `services/controller_service.py`, `ui/window.py`, `services/executor.py` | — |
 | Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `__main__._exit_from_command` | — |
@@ -145,17 +145,24 @@ pas de commandes analogiques.
 `macro()` (exécuteur) → `ControllerService.show_macro_picker()` : bascule
 ouvrir/fermer — si le sélecteur est déjà ouvert, un second appui sur la touche
 appelle `MacroPicker.cancel` au lieu de rouvrir. Sinon filtre les macros
-valides, centre le curseur (`_center_cursor`, écran primaire) puis
+valides puis
 `MacroPicker.open` affiche le panneau Tk de `ui/macro_overlay.py`
 (`MacroOverlayPanel`) : petite fenêtre sans bordure, toujours au premier
-plan, **centrée** sur l'écran et légèrement transparente (`-alpha` 0.88),
-dessinée sur un canvas (lignes de 10 blocs maximum par défaut, retour à la
-ligne forcé avant un bloc par `new_row = true` sur la macro). La géométrie
-est personnalisable dans `[macro_picker]` de `data/settings.toml`
-(`block_width`, `block_height`, `gap`, `columns`, `font_size`) ; les valeurs
+plan, légèrement transparente (`-alpha` 0.88), dessinée sur un canvas (lignes
+de 10 blocs maximum par défaut, retour à la
+ligne forcé avant un bloc par `new_row = true` sur la macro). Le placement à
+l'écran est personnalisable dans `[macro_picker]` de `data/settings.toml`
+(`position` : center/bottom/top/left/right, ou coordonnées personnalisées
+`x`/`y` en pixels depuis le bord gauche/haut — clés absentes, le préréglage
+s'applique pour ces axes ; `center_cursor` : centrer le curseur au milieu du
+panneau à l'ouverture) avec la géométrie (`block_width`, `block_height`,
+`gap`, `columns`, `font_size`) ; les valeurs
 sont lues à chaque ouverture du
 panneau (`MacroPicker(settings_provider=...)`), donc une édition du TOML
-(+ `refresh()`) s'applique au prochain `macro()`. Possible
+(+ `refresh()`) s'applique au prochain `macro()`. Le centrage du curseur est
+fait par le panneau lui-même (`center_cursor` appelé avec le centre du
+panneau, plus le centre de l'écran) et sauté en `--headless` (aucun panneau).
+Possible
 uniquement quand le runtime est prêt (`window.py` appelle
 `picker.mark_loop_running()` quand la boucle Tk démarre, donc
 `--headless` journalise un avertissement et continue). Un clic sur un bloc

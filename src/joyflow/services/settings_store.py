@@ -82,7 +82,10 @@ class SettingsStore:
     def save(self, settings: Settings) -> None:
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            payload = settings.model_dump()
+            # ``exclude_none`` keeps optional settings (panel placement
+            # x/y) out of the file when they are unset: the named preset
+            # applies and the key can be added by hand when needed.
+            payload = settings.model_dump(exclude_none=True)
             tmp_path = self.path.with_suffix(".toml.tmp")
             tmp_path.write_text(_FILE_HEADER + tomli_w.dumps(payload), encoding="utf-8")
             tmp_path.replace(self.path)

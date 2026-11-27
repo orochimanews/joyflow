@@ -73,6 +73,31 @@ def test_panel_origin_is_centered():
     assert panel_origin(4000, 3000, 1920, 1080) == (0, 0)
 
 
+def test_panel_origin_follows_the_placement_settings():
+    """Presets and custom x/y offsets, shared with the keyboard panel."""
+    width, height = panel_size(4)
+    # Named presets other than the historical default.
+    bx, by = panel_origin(width, height, 1920, 1080, "bottom")
+    assert bx == (1920 - width) // 2 and by > (1080 - height) // 2
+    tx, ty = panel_origin(width, height, 1920, 1080, "top")
+    assert tx == bx and ty < (1080 - height) // 2
+    # x/y are pixels from the LEFT and TOP screen edges, per axis.
+    assert panel_origin(width, height, 1920, 1080, "center", 100, 50) == (100, 50)
+    x, y = panel_origin(width, height, 1920, 1080, "bottom", x=100)
+    assert x == 100 and y == by
+    x, y = panel_origin(width, height, 1920, 1080, "center", y=50)
+    assert x == (1920 - width) // 2 and y == 50
+    # Unset offsets keep the preset, big ones are clamped on screen.
+    assert panel_origin(width, height, 1920, 1080, "center") == (
+        (1920 - width) // 2,
+        (1080 - height) // 2,
+    )
+    assert panel_origin(width, height, 1920, 1080, "center", 9999, 9999) == (
+        1920 - width,
+        1080 - height,
+    )
+
+
 def test_block_rect_tiles_without_overlap():
     count = 7
     cols, rows = grid_shape(count)

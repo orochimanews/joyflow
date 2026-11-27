@@ -39,12 +39,35 @@ text_color = "#ffffff"
 # normal = "N"
 
 [macro_picker]
-# Macro picker panel shown by the macro() command (centered, semi transparent).
+# Panneau du sélecteur de macros affiché par la commande macro().
 block_width = 110   # width of one block (60 to 320 px)
 block_height = 32   # height of one block (24 to 96 px)
 gap = 10            # space between blocks (0 to 48 px)
 columns = 10        # maximum blocks per visual row (1 to 14)
 font_size = 10      # label text size (7 to 20)
+# Placement à l'écran : "center", "bottom", "top", "left" ou "right".
+position = "center"
+# Position personnalisée : décommentez et mettez un nombre de PIXELS depuis
+# le bord de l'écran (x = bord gauche, y = bord haut). Clé absente = la
+# valeur de "position" ci-dessus s'applique pour cet axe.
+# x = 100
+# y = 640
+# Centre le curseur au milieu du panneau quand il s'ouvre (visée à la manette).
+center_cursor = true
+
+[keyboard]
+# Panneau du clavier virtuel ouvert par keyboard() : ce sont les réglages
+# par défaut, une position passée à keyboard(position=...) reste prioritaire.
+# "bottom" affiche le clavier un peu en bas de l'écran (au-dessus de la barre
+# des tâches).
+position = "bottom"
+# Position personnalisée : décommentez et mettez un nombre de PIXELS depuis
+# le bord de l'écran (x = bord gauche, y = bord haut). Clé absente = la
+# valeur de "position" ci-dessus s'applique pour cet axe.
+# x = 100
+# y = 640
+# Centre le curseur au milieu du panneau quand il s'ouvre (visée à la manette).
+center_cursor = true
 
 [tobii]
 # Tobii Eye Tracker integration via tobii_stream_engine.dll.

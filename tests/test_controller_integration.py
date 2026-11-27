@@ -116,16 +116,18 @@ def test_stats_and_events_are_recorded(config):
         ctx.database.close()
 
 
-def test_macro_picker_centers_cursor_and_warns_without_window(config):
+def test_macro_picker_warns_without_window(config):
     desktop = FakeDesktop()
     pad = FakeGamepad(GamepadState())
     ctx = make_context(config, pad, desktop)
     ctx.controller.start()
     try:
-        # Tests run without a GUI loop: the session is refused, but the
-        # cursor is centered first and the unavailability is logged.
+        # Tests run without a GUI loop: the session is refused and the
+        # unavailability is logged. The cursor is NOT centered here: the
+        # pointer goes to the middle of the *panel* when the panel itself
+        # opens, and no panel exists in headless mode.
         assert ctx.controller.show_macro_picker() is False
-        assert desktop.moves_absolute == [(960, 540)]
+        assert desktop.moves_absolute == []
         assert ctx.controller.macro_picker.is_open is False
         events = ctx.database.recent_events(limit=50)
         assert any("Sélecteur de macros indisponible" in event["message"] for event in events)

@@ -1,10 +1,12 @@
 """Macro picker overlay service.
 
 The picker is a compact Tk canvas panel (``ui/macro_overlay.py``): slightly
-transparent, centered on the screen, drawn with the macros of the active
-profile. The real mouse cursor is centered first, the user aims with the
-stick and clicks a block: the panel closes and the macro runs. The ✕ corner,
-Escape or clicking outside the panel cancels.
+transparent, placed by the ``[macro_picker]`` settings (``position`` preset
+or custom ``x``/``y`` offsets from the left/top screen edges), drawn with the
+macros of the active profile. When ``center_cursor`` is enabled the pointer
+is moved to the middle of the panel, the user aims with the stick and clicks
+a block: the panel closes and the macro runs. The ✕ corner, Escape or
+clicking outside the panel cancels.
 
 The panel is only created when the app runtime is ready (desktop mode,
 flagged by ``ui.window``); headless runs report "unavailable" instead. The
@@ -47,6 +49,14 @@ class OverlayRequest:
     on_pick: Callable[[str], None]
     on_cancel: Callable[[], None]
     layout: MacroPickerSettings | None = None
+    # Screen placement (``position`` preset, ``x``/``y`` pixel offsets from
+    # the left/top screen edges, None = preset) and optional pointer
+    # centering callback; all come from the ``[macro_picker]`` settings at
+    # open time.
+    position: str = "center"
+    x: int | None = None
+    y: int | None = None
+    center_cursor: Callable[[int, int], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -70,9 +80,13 @@ class MacroPicker:
         *,
         window_factory: OverlayFactory | None = None,
         settings_provider: Callable[[], Settings] | None = None,
+        center_cursor: Callable[[int, int], None] | None = None,
     ) -> None:
         self._window_factory = window_factory or self._tk_overlay_factory
         self._settings_provider = settings_provider
+        # Called by the panel with its middle when it shows (gamepad aiming);
+        # the ``center_cursor`` setting decides whether it actually runs.
+        self._center_cursor = center_cursor
         self._lock = threading.RLock()
         self._session: _Session | None = None
         self._window: Any | None = None
@@ -114,18 +128,26 @@ class MacroPicker:
                 on_pick=on_pick,
                 on_cancel=on_cancel,
             )
+            # Current layout at open time: settings saved in the UI apply
+            # to the next ``macro()`` without any live-update plumbing. The
+            # placement and the cursor centering come from the same snapshot.
+            picker_settings = (
+                self._settings_provider().macro_picker
+                if self._settings_provider is not None
+                else None
+            )
+            placement = picker_settings or MacroPickerSettings()
             request = OverlayRequest(
                 macros=self._session.macros,
                 profile=self._session.profile,
                 on_pick=self.select,
                 on_cancel=self.cancel,
-                # Current layout at open time: settings saved in the UI apply
-                # to the next ``macro()`` without any live-update plumbing.
-                layout=(
-                    self._settings_provider().macro_picker
-                    if self._settings_provider is not None
-                    else None
-                ),
+                layout=picker_settings,
+                position=placement.position,
+                x=placement.x,
+                y=placement.y,
+                # ``center_cursor = false`` leaves the pointer where it is.
+                center_cursor=self._center_cursor if placement.center_cursor else None,
             )
             try:
                 self._window = self._window_factory(request)
@@ -209,6 +231,10 @@ class MacroPicker:
             on_pick=request.on_pick,
             on_cancel=request.on_cancel,
             layout=request.layout,
+            position=request.position,
+            x=request.x,
+            y=request.y,
+            center_cursor=request.center_cursor,
         )
 
 

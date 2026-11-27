@@ -18,8 +18,9 @@ character (² ³ € @ { } [ ] < > ...), like a second shift for symbols.
 
 Unlike the macro picker the keyboard stays open until the user closes it
 (✕ corner) or hides it with another ``keyboard()`` command — pressing a key
-never dismisses it. Options (layout, scale, position) are chosen by the
-``keyboard()`` command and applied when the panel is built.
+never dismisses it. Options (layout, scale, placement via ``position`` and
+the custom ``x``/``y`` offsets from the left/top screen edges) are chosen by
+the ``keyboard()`` command and applied when the panel is built.
 
 Same thread discipline as ``ui/overlay.py`` and ``ui/macro_overlay.py``: the
 window lives on its own daemon thread and the Tcl interpreter is freed on that
@@ -35,6 +36,8 @@ import math
 import threading
 from collections.abc import Callable
 
+from joyflow.ui.panel_position import PANEL_POSITIONS, clean_offset
+from joyflow.ui.panel_position import panel_origin as _placement
 from joyflow.ui.winstyles import apply_overlay_styles, toplevel_hwnd
 
 LOGGER = logging.getLogger("joyflow.ui.keyboard_overlay")
@@ -55,15 +58,13 @@ _CLOSE_SIZE = 30  # the quit button is deliberately bigger than a key
 # modest share of the row.
 _SPECIAL_W = {"esc": 74, "shift": 88, "sym": 58, "backspace": 74, "del": 74, "enter": 96}
 _SPECIAL_ORDER = ("esc", "shift", "sym", "space", "backspace", "del", "enter")
-_BOTTOM_MARGIN = 72  # keeps the panel above the Windows taskbar
-_EDGE_MARGIN = 12
 
 _MIN_SCALE = 0.5
 _MAX_SCALE = 2.0
 _DEFAULT_SCALE = 1.0
 
 KEYBOARD_LAYOUTS = ("azerty", "qwerty")
-KEYBOARD_POSITIONS = ("center", "bottom", "top", "left", "right")
+KEYBOARD_POSITIONS = PANEL_POSITIONS
 
 # Special keys emit control characters understood by pynput typing.
 _SPECIAL_CHARS = {"space": " ", "backspace": "\b", "enter": "\n"}
@@ -288,19 +289,16 @@ def panel_origin(
     screen_w: int,
     screen_h: int,
     position: str = "center",
+    x: int | None = None,
+    y: int | None = None,
 ) -> tuple[int, int]:
-    """Top-left corner of the panel for the requested screen position."""
-    if position == "bottom":
-        x, y = (screen_w - width) // 2, screen_h - height - _BOTTOM_MARGIN
-    elif position == "top":
-        x, y = (screen_w - width) // 2, _EDGE_MARGIN
-    elif position == "left":
-        x, y = _EDGE_MARGIN, (screen_h - height) // 2
-    elif position == "right":
-        x, y = screen_w - width - _EDGE_MARGIN, (screen_h - height) // 2
-    else:  # center (also the fallback for unknown values)
-        x, y = (screen_w - width) // 2, (screen_h - height) // 2
-    return max(0, x), max(0, y)
+    """Top-left corner of the panel for the requested screen placement.
+
+    Delegates to ``ui/panel_position.py`` (shared with the macro picker):
+    ``position`` is the named preset, ``x``/``y`` the optional pixel
+    offsets from the left/top screen edges that override it axis by axis.
+    """
+    return _placement(width, height, screen_w, screen_h, position, x=x, y=y)
 
 
 def _in_rect(px: float, py: float, rect: tuple[int, int, int, int]) -> bool:
@@ -360,6 +358,8 @@ class KeyboardPanel:
         *,
         scale: float = 1.0,
         position: str = "center",
+        x: int | None = None,
+        y: int | None = None,
         utility_keys: tuple[tuple[str, str], ...] = (),
         breaks: frozenset[int] = frozenset(),
         on_char: Callable[[str], None],
@@ -371,6 +371,10 @@ class KeyboardPanel:
         self._layout = layout
         self._scale = clamp_scale(scale)
         self._position = position if position in KEYBOARD_POSITIONS else "center"
+        # Custom offsets in px from the left/top screen edges (settings.toml);
+        # None keeps the ``position`` preset for that axis.
+        self._x = clean_offset(x)
+        self._y = clean_offset(y)
         self._utility_keys = tuple(
             (str(label).strip()[:MAX_KEY_LABEL], str(action))
             for label, action in tuple(utility_keys)[:MAX_UTILITY_KEYS]
@@ -484,7 +488,7 @@ class KeyboardPanel:
         width, height = panel_size(self._layout, self._scale, self._utility_count, self._breaks)
         screen_w = self._root.winfo_screenwidth()
         screen_h = self._root.winfo_screenheight()
-        x, y = panel_origin(width, height, screen_w, screen_h, self._position)
+        x, y = panel_origin(width, height, screen_w, screen_h, self._position, self._x, self._y)
         self._fg_before = self._foreground_hwnd()
         self._root.geometry(f"{width}x{height}+{x}+{y}")
         self._root.attributes("-alpha", self._opacity)

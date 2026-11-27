@@ -402,6 +402,29 @@ def test_panel_origin_positions():
     assert panel_origin(4000, 3000, 1920, 1080) == (0, 0)
 
 
+def test_panel_origin_custom_offsets_override_the_preset_axis_by_axis():
+    """x/y are pixels from the LEFT and TOP screen edges (settings.toml)."""
+    width, height = panel_size("azerty")
+    # Both axes set: the preset is ignored entirely.
+    assert panel_origin(width, height, 1920, 1080, "bottom", 100, 50) == (100, 50)
+    # Only one axis: the other one keeps the preset placement.
+    x, y = panel_origin(width, height, 1920, 1080, "bottom", 100)
+    assert x == 100 and y > (1080 - height) // 2
+    x, y = panel_origin(width, height, 1920, 1080, "center", y=200)
+    assert x == (1920 - width) // 2 and y == 200
+    # Unset axes (None) keep the preset, x = 0 hugs the left edge.
+    assert panel_origin(width, height, 1920, 1080, "center") == (
+        (1920 - width) // 2,
+        (1080 - height) // 2,
+    )
+    assert panel_origin(width, height, 1920, 1080, "center", 0, 0) == (0, 0)
+    # A custom position is clamped so the panel never leaves the screen.
+    assert panel_origin(width, height, 1920, 1080, "center", 9999, 9999) == (
+        1920 - width,
+        1080 - height,
+    )
+
+
 # -- session logic (panel factory is faked) ----------------------------
 
 
@@ -546,6 +569,32 @@ def test_unknown_options_fall_back_to_defaults():
     assert options == KeyboardOptions(layout="azerty", scale=2.0, position="center")
 
 
+def test_options_coerce_custom_offsets():
+    """x/y come from [keyboard] in settings.toml: invalid values mean "auto"."""
+    options = KeyboardOptions(x=100, y=250)
+    assert options.x == 100 and options.y == 250
+    assert KeyboardOptions(x=None).x is None  # explicit auto
+    assert KeyboardOptions(x="bad").x is None  # type: ignore[arg-type]
+    assert KeyboardOptions(x=-5).x is None  # negatives are not pixels
+    assert KeyboardOptions(x=99.0).x == 99  # floats are accepted
+    # Offsets take part in the equality check: an edit rebuilds the panel.
+    assert KeyboardOptions(x=100) != KeyboardOptions()
+    # And they reach the panel factory through the request.
+    overlay, panels = make_overlay()
+    assert overlay.open(KeyboardOptions(x=100, y=50), on_char=lambda c: None) is True
+    assert panels[0].request.options.x == 100
+    assert panels[0].request.options.y == 50
+
+
+def test_options_disable_cursor_centering():
+    """center_cursor=false leaves the pointer where it is (request callback)."""
+    overlay, panels = make_overlay(center_cursor=lambda x, y: None)
+    assert overlay.open(KeyboardOptions(center_cursor=False), on_char=lambda c: None) is True
+    assert panels[0].request.center_cursor is None
+    assert overlay.open(KeyboardOptions(center_cursor=True), on_char=lambda c: None) is True
+    assert panels[1].request.center_cursor is not None
+
+
 def test_options_coerce_utility_keys():
     options = KeyboardOptions(
         utility_keys=(
@@ -599,7 +648,8 @@ def test_keyboard_command_defaults():
         "value": "toggle",
         "layout": "azerty",
         "scale": 1.0,
-        "position": "center",
+        # No position given: the [keyboard] settings of settings.toml apply.
+        "position": None,
     }
 
 

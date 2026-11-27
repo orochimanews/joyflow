@@ -1,13 +1,17 @@
-"""Compact centered macro picker panel drawn on a Tk Canvas.
+"""Compact macro picker panel drawn on a Tk Canvas.
 
 Replaces the former fullscreen pywebview picker: a small borderless,
 always-on-top Tk window shows the macros of the active profile as clickable
-blocks drawn on a canvas. The panel is slightly transparent and centered on
-the screen so it never covers the work area, and it only appears when the
-``macro()`` command opens it (Tk is far cheaper than a WebView2 window).
+blocks drawn on a canvas. The panel is slightly transparent and placed on
+the screen by the ``[macro_picker]`` settings (``position`` preset, or
+custom ``x``/``y`` offsets from the left/top screen edges), so it only
+appears when the ``macro()`` command opens it (Tk is far cheaper than a
+WebView2 window).
 
 Clicking a block reports the macro name through ``on_pick``; the ✕ corner,
 Escape or a click outside the panel (focus loss) reports ``on_cancel``.
+When ``center_cursor`` is enabled in the settings, the pointer is moved to
+the middle of the panel on show (gamepad aiming), like the keyboard panel.
 
 Only the primary screen is supported. Same thread discipline as the mode
 square (``ui/overlay.py``): the window lives on its own daemon thread, and
@@ -22,6 +26,8 @@ from collections.abc import Callable
 
 from joyflow.domain.profile import MacroDef
 from joyflow.domain.settings import MacroPickerSettings
+from joyflow.ui.panel_position import PANEL_POSITIONS, clean_offset
+from joyflow.ui.panel_position import panel_origin as _placement
 from joyflow.ui.winstyles import apply_overlay_styles, toplevel_hwnd
 
 LOGGER = logging.getLogger("joyflow.ui.macro_overlay")
@@ -97,11 +103,22 @@ def panel_size(
     return width, height
 
 
-def panel_origin(width: int, height: int, screen_w: int, screen_h: int) -> tuple[int, int]:
-    """Top-left corner so the panel sits centered on the screen."""
-    x = max(0, (screen_w - width) // 2)
-    y = max(0, (screen_h - height) // 2)
-    return x, y
+def panel_origin(
+    width: int,
+    height: int,
+    screen_w: int,
+    screen_h: int,
+    position: str = "center",
+    x: int | None = None,
+    y: int | None = None,
+) -> tuple[int, int]:
+    """Top-left corner of the panel for the requested screen placement.
+
+    Delegates to ``ui/panel_position.py`` (shared with the keyboard panel):
+    ``position`` is the named preset, ``x``/``y`` the optional pixel
+    offsets from the left/top screen edges that override it axis by axis.
+    """
+    return _placement(width, height, screen_w, screen_h, position, x=x, y=y)
 
 
 def block_rect(
@@ -166,9 +183,20 @@ class MacroOverlayPanel:
         on_cancel: Callable[[], None],
         opacity: float = _OPACITY,
         layout: MacroPickerSettings | None = None,
+        position: str = "center",
+        x: int | None = None,
+        y: int | None = None,
+        center_cursor: Callable[[int, int], None] | None = None,
     ) -> None:
         self._macros = tuple(macros)
         self._layout = layout or MacroPickerSettings()
+        # Screen placement (settings.toml ``[macro_picker]``): the custom
+        # x/y pixel offsets from the left/top edges override the
+        # ``position`` preset axis by axis (None = keep the preset).
+        self._position = position if position in PANEL_POSITIONS else "center"
+        self._x = clean_offset(x)
+        self._y = clean_offset(y)
+        self._center_cursor = center_cursor
         # Indices that start a new visual row: macros marked ``new_row`` in
         # the TOML profile (a break before the first block is a no-op).
         self._breaks = frozenset(
@@ -187,6 +215,7 @@ class MacroOverlayPanel:
         self._finished = False
         self._focus_armed = False
         self._fg_before = 0
+        self._center: tuple[int, int] | None = None
 
     # -- lifecycle ------------------------------------------------------
     def start(self) -> None:
@@ -285,7 +314,7 @@ class MacroOverlayPanel:
         width, height = panel_size(count, self._breaks, self._layout)
         screen_w = self._root.winfo_screenwidth()
         screen_h = self._root.winfo_screenheight()
-        x, y = panel_origin(width, height, screen_w, screen_h)
+        x, y = panel_origin(width, height, screen_w, screen_h, self._position, self._x, self._y)
         self._root.geometry(f"{width}x{height}+{x}+{y}")
         self._root.attributes("-alpha", self._opacity)
         self._canvas.config(width=width, height=height)
@@ -301,6 +330,26 @@ class MacroOverlayPanel:
             self._root.focus_force()
         except Exception:  # noqa: BLE001 - Windows may refuse the foreground
             LOGGER.debug("Macro panel could not take keyboard focus", exc_info=True)
+        # ``center_cursor`` moves the pointer to the middle of the *panel*
+        # (not the screen: the placement is configurable now). Runs on this
+        # very (DPI aware) thread, so the coordinates stay physical pixels.
+        self._center = (x + width // 2, y + height // 2)
+        self._move_cursor_to_center()
+
+    def _move_cursor_to_center(self) -> None:
+        """Put the pointer on the middle of the panel, once, on show.
+
+        Enabled by ``center_cursor = true`` in ``[macro_picker]``: the picker
+        is driven with the gamepad cursor, starting from the center gives an
+        equal reach in every direction. The callback runs on this very (DPI
+        aware) thread, so the coordinates stay physical pixels.
+        """
+        if self._center_cursor is None or self._center is None:
+            return
+        try:
+            self._center_cursor(*self._center)
+        except Exception:  # noqa: BLE001 - a dead backend must not kill the panel
+            LOGGER.exception("Unable to move the cursor to the macro panel center")
 
     def _diagnose(self) -> None:
         """Log where the panel ended up and what sits above it (visibility bugs)."""

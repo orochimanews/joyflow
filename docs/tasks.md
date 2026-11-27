@@ -92,7 +92,11 @@
       `[macro_picker]` de `data/settings.toml` (`block_width`,
       `block_height`, `gap`, `columns`, `font_size`) + curseurs dans la
       page Réglages avec aperçu ; lus au moment de l'ouverture du panneau
-      (`MacroPicker` reçoit un `settings_provider`).
+      (`MacroPicker` reçoit un `settings_provider`). Placement à l'écran
+      du sélecteur et du clavier dans la même section (`position` :
+      center/bottom/top/left/right, `x`/`y` personnalisés en pixels depuis
+      les bords gauche/haut, `center_cursor`) et `[keyboard]` dédiée au
+      clavier (`ui/panel_position.py`, logique partagée).
 - [x] Correctif régression sélecteur : `MacroPicker.open` lance
       désormais lui-même la méthode `start()` de l'overlay (la factory ne
       faisait que construire le panneau — thread jamais démarré, fenêtre
@@ -155,9 +159,17 @@
       sur plusieurs rangées si besoin. Options réellement
       appliquées : `layout` (azerty/qwerty), `scale` (0.5–2.0, défaut 1 =
       grand), `position` (center/bottom/top/left/right) ; changement d'options
-      pendant l'affichage = panneau reconstruit. À l'ouverture le curseur est
+      pendant l'affichage = panneau reconstruit. Les réglages par défaut
+      viennent de `[keyboard]` de `data/settings.toml` : `position`
+      (`bottom` = un peu en bas de l'écran, au-dessus de la barre des
+      tâches), `x`/`y` (coordonnées personnalisées en pixels depuis le bord
+      gauche/haut, clés absentes = le préréglage s'applique) et
+      `center_cursor` (centrer le curseur au milieu du panneau à
+      l'ouverture) ; une `position` passée à `keyboard(position=...)`
+      reste prioritaire. À l'ouverture le curseur est
       placé au centre du panneau (`DesktopInput.move_absolute`, callback
-      `center_cursor`) pour démarrer la navigation manette du milieu ; rangée
+      `center_cursor`, désactivable par `center_cursor = false`) pour démarrer
+      la navigation manette du milieu ; rangée
       spéciale sous les lettres : Échap à gauche de Maj, touche Sym juste
       après (couche one-shot comme Maj : toutes les touches du haut
       affichent alors un symbole — ² ³ € @ { } [ ] < > | \ ~ $ % ù £
