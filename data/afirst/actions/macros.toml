@@ -15,39 +15,7 @@ new_row = true
 commands = ['media(action="play_pause")']
 
 [[macro]]
-name = "Mute"
-commands = ['volume(action="mute")']
-
-[[macro]]
-name = "vol_down"
-label = "Vol -"
-commands = ['volume(action="down")']
-
-[[macro]]
-name = "vol_up"
-label = "Vol +"
-commands = ['volume(action="up")']
-
-[[macro]]
-name = "zoom_reset"
-label = "Zoom 0"
-commands = ['key(keys="ctrl+0")']
-
-[[macro]]
-name = "zoom_out"
-label = "Zoom -"
-commands = ['key(keys="ctrl+-")']
-
-[[macro]]
-name = "zoom_in"
-label = "Zoom +"
-commands = ['key(keys="ctrl+=")']
-
-# ----
-
-[[macro]]
 name = "List"
-new_row = true
 commands = ['key(keys="win+tab")']
 
 [[macro]]

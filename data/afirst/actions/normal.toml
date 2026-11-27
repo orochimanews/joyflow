@@ -20,7 +20,7 @@ name = "scroll"
 mode = "normal"
 button = "right_stick"
 trigger = "analog"
-commands = ['scroll(amount=10, curve=1.5, deadzone=0.2)']
+commands = ['scroll(amount=8, curve=1.2, deadzone=0.2)']
 
 [[action]]
 name = "arrows"

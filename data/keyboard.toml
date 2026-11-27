@@ -121,23 +121,38 @@ label = "Console"
 # l'Explorateur au premier plan (shell="powershell" pour PowerShell).
 commands = ['open_console(shell="cmd")']
 
-[[keys]]
-label = "Cfolder"
+# [[keys]]
+# label = "Cfolder"
 # mkdir nom
-commands = [
-  'open_console(shell="cmd")',
-  'sleep(ms=1500)',
-  'text(value="mkdir ")',
-]
+# commands = [
+#  'open_console(shell="cmd")',
+#  'sleep(ms=1500)',
+#  'text(value="mkdir ")',
+# ]
 
 [[keys]]
-label = "Cname"
-# ren ancienom nouveaunom
-commands = [
-  'open_console(shell="cmd")',
-  'sleep(ms=1500)',
-  'text(value="ren ")',
-]
+label = "Mute"
+commands = ['volume(action="mute")']
+
+[[keys]]
+label = "Vol -"
+commands = ['volume(action="down")']
+
+[[keys]]
+label = "Vol +"
+commands = ['volume(action="up")']
+
+[[keys]]
+label = "Zoom 0"
+commands = ['key(keys="ctrl+0")']
+
+[[keys]]
+label = "Zoom -"
+commands = ['key(keys="ctrl+-")']
+
+[[keys]]
+label = "Zoom +"
+commands = ['key(keys="ctrl+=")']
 
 
 # Autres idées — décommente pour les ajouter au panneau :
