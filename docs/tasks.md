@@ -2,6 +2,15 @@
 
 ## Terminé
 
+- [x] Carré de mode visible même fenêtre réduite : Windows masque les fenêtres
+      possédées quand leur propriétaire est minimisée, le carré disparaissait
+      donc avec la fenêtre de contrôle. Pendant la réduction, l'overlay
+      détache son propriétaire (`winstyles.is_minimized()` + owner 0 explicite
+      dans `apply_overlay_styles`) et se remmappe (`_ensure_visible`) ; il est
+      rattaché à la restauration (groupement Win+Tab conservé le reste du
+      temps). Validé en réel : deux cycles réduire/restaurer, carré présent
+      et propriétaire réattaché à chaque fois.
+
 - [x] Panneau de mots (`words()`) : blocs de mots/phrases de `data/words.toml`
       copiés dans le presse-papiers, boutons Copier/Coller du bandeau
       (collage dans la fenêtre active), édition en écrivant dans l'input de

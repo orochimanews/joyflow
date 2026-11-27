@@ -76,9 +76,12 @@ def apply_overlay_styles(hwnd: int, *, owner_hwnd: int = 0, no_activate: bool = 
 
     ``owner_hwnd`` attaches the window to another top-level window (the
     Joyflow control window): the overlay then lives with it instead of
-    showing up as its own program. Cheap and idempotent — nothing is written
-    when the styles and the owner already match, so pump loops may call it
-    on every tick to survive Tk recreating the wrapper window.
+    showing up as its own program. Passing ``owner_hwnd=0`` for a window
+    that is currently owned *detaches* it on purpose (the mode square does
+    this while its owner is minimized, see :func:`is_minimized`). Cheap and
+    idempotent — nothing is written when the styles and the owner already
+    match, so pump loops may call it on every tick to survive Tk recreating
+    the wrapper window.
     """
     if not hwnd:
         return
@@ -90,7 +93,7 @@ def apply_overlay_styles(hwnd: int, *, owner_hwnd: int = 0, no_activate: bool = 
         if style & wanted == wanted and owner == owner_hwnd:
             return
         set_ptr(hwnd, _GWL_EXSTYLE, style | wanted)
-        if owner_hwnd and user32.IsWindow(owner_hwnd):
+        if owner != owner_hwnd and (not owner_hwnd or user32.IsWindow(owner_hwnd)):
             set_ptr(hwnd, _GWL_HWNDPARENT, owner_hwnd)
         user32.SetWindowPos(
             hwnd,
@@ -105,4 +108,15 @@ def apply_overlay_styles(hwnd: int, *, owner_hwnd: int = 0, no_activate: bool = 
         LOGGER.debug("Overlay window styles not applied", exc_info=True)
 
 
-__all__ = ["apply_overlay_styles", "toplevel_hwnd"]
+def is_minimized(hwnd: int) -> bool:
+    """True while ``hwnd`` is minimized (iconic), whatever its Tk state."""
+    if not hwnd:
+        return False
+    try:
+        return bool(_user32()[0].IsIconic(hwnd))
+    except Exception:  # noqa: BLE001 - a failed probe must not kill a pump loop
+        LOGGER.debug("IsIconic probe failed", exc_info=True)
+        return False
+
+
+__all__ = ["apply_overlay_styles", "is_minimized", "toplevel_hwnd"]

@@ -59,8 +59,11 @@ silencieusement la fenêtre wrapper en cours de route et les perdre) et
 empêchent le carré de voler le focus et d'entrer dans la barre des tâches,
 Alt-Tab et Win+Tab. La fenêtre de contrôle s'en déclare propriétaire
 (`ModeOverlay.attach_owner()`, `GWL_HWNDPARENT`) : le carré reste ainsi « un
-seul programme » Joyflow dans Win+Tab, et se cache avec elle si elle est
-minimisée. En `--headless`, il reste non possédé mais invisible du shell.
+seul programme » Joyflow dans Win+Tab. Windows masquant les fenêtres possédées
+quand leur propriétaire est minimisée, le carré se détache d'elle pendant ce
+temps (`is_minimized()` + détachement, remappé par `_ensure_visible()`) : le HUD
+reste affiché même fenêtre réduite, et le propriétaire est rattaché à la
+restauration. En `--headless`, il reste non possédé mais invisible du shell.
 **`WS_EX_TRANSPARENT` (clics traversants) est volontairement écarté** : sous
 Windows il rend la fenêtre Tk entièrement invisible — le petit carré intercepte
 donc les clics dans sa zone. Échec de Tk/d'affichage : simple avertissement en

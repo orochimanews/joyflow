@@ -4,6 +4,9 @@ A tiny borderless Tk window runs on its own daemon thread and shows the
 letter of the active mode. Geometry, gradient colors and per-mode labels come
 from ``data/settings.toml`` (``[overlay]``); edit the file by hand then run
 the ``refresh()`` command (or restart). Only the primary screen is supported.
+
+While the control window is minimized the square is detached from it (the
+shell hides owned windows in that case) so the HUD stays on screen.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ import threading
 from collections.abc import Callable
 
 from joyflow.domain.settings import OverlaySettings, Settings
-from joyflow.ui.winstyles import apply_overlay_styles, toplevel_hwnd
+from joyflow.ui.winstyles import apply_overlay_styles, is_minimized, toplevel_hwnd
 
 LOGGER = logging.getLogger("joyflow.ui.overlay")
 
@@ -186,6 +189,7 @@ class ModeOverlay:
             # Nothing to repaint: still keep the shell styles alive, Tk can
             # silently recreate the wrapper window and drop them.
             self._configure_window()
+            self._ensure_visible()
             return
         self._rendered = key
 
@@ -224,8 +228,28 @@ class ModeOverlay:
         try:
             with self._lock:
                 owner = self._owner_hwnd
+            # Windows hides owned windows while their owner is minimized:
+            # detach for that time so the HUD keeps showing the active mode
+            # even when the control window sits in the taskbar. The owner is
+            # re-attached by a later tick once the window is restored.
+            if owner and is_minimized(owner):
+                owner = 0
             apply_overlay_styles(
                 toplevel_hwnd(self._root), owner_hwnd=owner, no_activate=True
             )
         except Exception:  # noqa: BLE001 - purely cosmetic window styles
             LOGGER.debug("Overlay window styles not applied", exc_info=True)
+
+    def _ensure_visible(self) -> None:
+        """Map the square back when the shell hid it (minimized owner)."""
+        try:
+            if self._root.winfo_viewable():
+                return
+            # withdraw()+deiconify() forces a remap even when Tk still
+            # believes the window is mapped; the styles are re-asserted
+            # right after because the remap can drop them.
+            self._root.withdraw()
+            self._root.deiconify()
+            self._configure_window()
+        except Exception:  # noqa: BLE001 - keep the pump alive
+            LOGGER.debug("Overlay remap failed", exc_info=True)
