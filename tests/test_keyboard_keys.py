@@ -12,6 +12,8 @@ from joyflow.services.keyboard_keys import (
     load_keys,
 )
 from joyflow.ui.keyboard_overlay import (
+    COMMAND_PREFIX,
+    COMMAND_SEPARATOR,
     HOTKEY_PREFIX,
     MAX_UTILITY_KEYS,
     MAX_UTILITY_ROWS,
@@ -87,6 +89,133 @@ def test_hotkey_wins_over_text(tmp_path: Path):
         encoding="utf-8",
     )
     assert load_keys(target).keys == (("Les deux", HOTKEY_PREFIX + "ctrl+a"),)
+
+
+# -- command entries (DSL des actions/macros) ---------------------------
+
+
+def test_single_command_entry_is_prefixed(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        '[[keys]]\nlabel = "Muet"\ncommands = \'volume(action="mute")\'\n',
+        encoding="utf-8",
+    )
+    result = load_keys(target)
+    assert result.keys == (("Muet", COMMAND_PREFIX + 'volume(action="mute")'),)
+    assert result.errors == ()
+
+
+def test_command_list_entry_joins_the_raws(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        "\n".join(
+            [
+                "[[keys]]",
+                'label = "Clic lent"',
+                "commands = [",
+                '  \'down(button="left")\',',
+                '  \'sleep(ms=150)\',',
+                '  \'up(button="left")\',',
+                "]",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    result = load_keys(target)
+    assert result.keys == (
+        (
+            "Clic lent",
+            COMMAND_PREFIX + COMMAND_SEPARATOR.join(
+                ['down(button="left")', "sleep(ms=150)", 'up(button="left")']
+            ),
+        ),
+    )
+    assert result.errors == ()
+
+
+def test_hotkey_wins_over_commands(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        '[[keys]]\nlabel = "Les deux"\nhotkey = "ctrl+a"\ncommands = \'log(message="x")\'\n',
+        encoding="utf-8",
+    )
+    assert load_keys(target).keys == (("Les deux", HOTKEY_PREFIX + "ctrl+a"),)
+
+
+def test_command_entries_support_new_row(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        "\n".join(
+            [
+                "[[keys]]",
+                'label = "A"',
+                'hotkey = "f1"',
+                "",
+                "[[keys]]",
+                'label = "B"',
+                'commands = \'log(message="x")\'',
+                "new_row = true",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    result = load_keys(target)
+    assert result.breaks == frozenset({1})
+    assert result.errors == ()
+
+
+def test_unknown_command_is_skipped_and_reported(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        "\n".join(
+            [
+                "[[keys]]",
+                'label = "Faux"',
+                "commands = 'nope()'",
+                "",
+                "[[keys]]",
+                'label = "Bon"',
+                'hotkey = "f1"',
+            ]
+        ),
+        encoding="utf-8",
+    )
+    result = load_keys(target)
+    assert result.keys == (("Bon", HOTKEY_PREFIX + "f1"),)
+    assert len(result.errors) == 1
+    assert "Faux" in result.errors[0]
+
+
+def test_bad_parameter_is_skipped_and_reported(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text(
+        '[[keys]]\nlabel = "Faux"\ncommands = \'volume(action="fort")\'\n',
+        encoding="utf-8",
+    )
+    result = load_keys(target)
+    assert result.keys == ()
+    assert len(result.errors) == 1
+    assert "Faux" in result.errors[0]
+
+
+def test_analog_command_is_rejected(tmp_path: Path):
+    # move()/scroll()/stick_arrows() are stick-driven: they cannot run from
+    # a button key, so the key is skipped at load time.
+    target = tmp_path / "keyboard.toml"
+    target.write_text('[[keys]]\nlabel = "Faux"\ncommands = \'move()\'\n', encoding="utf-8")
+    result = load_keys(target)
+    assert result.keys == ()
+    assert len(result.errors) == 1
+    assert "analogique" in result.errors[0]
+
+
+def test_commands_of_wrong_type_is_skipped_and_reported(tmp_path: Path):
+    target = tmp_path / "keyboard.toml"
+    target.write_text('[[keys]]\nlabel = "Faux"\ncommands = 42\n', encoding="utf-8")
+    result = load_keys(target)
+    assert result.keys == ()
+    assert len(result.errors) == 1
+    assert "Faux" in result.errors[0]
 
 
 def test_empty_file_removes_every_shortcut(tmp_path: Path):

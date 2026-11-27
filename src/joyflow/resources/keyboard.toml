@@ -7,7 +7,7 @@
 # Chaque bloc [[keys]] est une touche de la rangée de raccourcis, affichée
 # dans l'ordre du fichier sous les lettres. Réordonne, supprime ou ajoute
 # librement (30 touches au plus, 4 rangées au plus, libellé de 12
-# caractères). Trois réglages par touche :
+# caractères). Quatre réglages par touche :
 #
 #   hotkey  : combinaison pynput, tokens séparés par « + » (ex. "ctrl+a").
 #             Plusieurs raccourcis à la suite : séparés par une virgule
@@ -16,8 +16,11 @@
 #             page_down, f1..f12, lettres, chiffres... et multimédia :
 #             play_pause, media_next, media_previous, volume_up, volume_down,
 #             volume_mute.
-#   text    : texte tapé tel quel dans la fenêtre active (si `hotkey` est
-#             présent, il gagne).
+#   text    : texte tapé tel quel dans la fenêtre active.
+#   commands: commande(s) Joyflow (le même DSL que les actions et les
+#             macros), ex. 'volume(action="mute")' ou
+#             ['click(button="left")', 'sleep(ms=150)', 'up(button="left")'].
+#             Si `hotkey` est présent, il gagne.
 #   new_row : true pour commencer une nouvelle rangée de touches avant
 #             celle-ci (comme dans macros.toml ; 10 touches par rangée).
 #
@@ -174,3 +177,26 @@ hotkey = "win+l"
 # [[keys]]
 # label = "Mail"
 # text = "moi@exemple.fr"
+#
+# Commandes Joyflow (DSL des actions/macros) — masquer le clavier, changer
+# de mode, ouvrir un site... une seule commande ou une liste :
+#
+# [[keys]]
+# label = "Masquer"
+# commands = ['keyboard(value="off")']
+#
+# [[keys]]
+# label = "Grille"
+# commands = ['mode(name="grid")']
+#
+# [[keys]]
+# label = "Clic lent"
+# commands = ['down(button="left")', 'sleep(ms=150)', 'up(button="left")']
+#
+# [[keys]]
+# label = "Console"
+# commands = ['open_console(shell="cmd")']  # console dans le dossier affiché
+#
+# [[keys]]
+# label = "New Folder"
+# commands = ['open_console(shell="cmd")', 'sleep(ms=1500)', 'text(value="mkdir ")']

@@ -5,13 +5,39 @@ mode = "special"
 button = "y"
 commands = ['key(keys="ctrl+l")']
 
-
 [[action]]
 name = "racine"
 label = "Racine du site"
 mode = "special"
 button = "b"
 commands = ["open_root()"]
+
+
+
+
+[[action]]
+name = "specquit"
+mode = "special"
+button = "lt"
+commands = ['key(keys="alt+f4")']
+
+
+
+
+
+[[action]]
+name = "specesc"
+mode = "special"
+button = "back"
+commands = ['key(keys="esc")']
+
+[[action]]
+name = "specmedia"
+mode = "special"
+button = "share"
+commands = ['media(action="play_pause")']
+
+
 
 
 [[action]]

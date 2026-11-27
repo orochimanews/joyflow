@@ -7,11 +7,6 @@
 #
 # Exemple avec rb = a b c d : rb → "a", rb rb → "b", rb rb rb → "c"...
 
-[[action]]
-name = "write_exit"
-mode = "write"
-button = "guide"
-commands = ['mode(name="normal")']
 
 [[action]]
 name = "write1"
@@ -68,6 +63,12 @@ commands = ['write(value="@ bonjour")']
 
 
 [[action]]
+name = "write_exit"
+mode = "write"
+button = "guide"
+commands = ['mode(name="normal")']
+
+[[action]]
 name = "write_erase"
 mode = "write"
 button = "back"
@@ -77,13 +78,13 @@ commands = ['key(keys="backspace")']
 name = "write_enter"
 mode = "write"
 button = "start"
-commands = ['key(keys="space")']
+commands = ['key(keys="enter")']
 
 [[action]]
-name = "write_space"
+name = "space"
 mode = "write"
-button = "r3"
-commands = ['key(keys="enter")']
+button = "share"
+commands = ['key(keys="space")']
 
 
 

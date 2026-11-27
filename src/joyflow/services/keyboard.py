@@ -40,7 +40,8 @@ class KeyboardOptions:
     Unknown values fall back to the defaults: the parser already enforces the
     choices, this only protects direct callers. ``utility_keys`` are the
     ``(label, action)`` pairs of the shortcut block loaded from
-    data/keyboard.toml (action already ``hotkey:``-prefixed or literal text)
+    data/keyboard.toml (action already ``hotkey:``- or ``command:``-prefixed,
+    or literal text)
     and ``breaks`` the indices that start a new row (``new_row = true`` in
     the file); they all take part in the equality check, so editing the file
     rebuilds an open panel on the next command.

@@ -145,7 +145,9 @@
       Rétablir, Ligne, Tab, Début, Fin, flèches ← ↑ ↓ → (l'ancienne rangée
       dédiée est supprimée), Échap, Alt+Tab, Alt+F4, Bureau, F5, Chercher,
       ⏯/⏮/⏭, Muet, Vol +/−, Zoom +/−/100, Verrou — réordonnables,
-      supprimables, ajout libre avec `hotkey` ou `text`, 30 touches max sur
+      supprimables, ajout libre avec `hotkey`, `commands` (commandes du DSL
+      exécutées sur l'exécuteur comme une macro — préfixe `command:`,
+      validées à la lecture, chaîne ou liste) ou `text`, 30 touches max sur
       4 rangées max, chargeur tolérant `services/keyboard_keys.py` : entrées
       fautives ignorées et signalées dans le journal, repli sur les défauts
       si le fichier est illisible) ; `new_row = true` commence une nouvelle

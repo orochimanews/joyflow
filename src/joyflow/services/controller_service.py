@@ -14,6 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from joyflow.config import AppConfig
+from joyflow.domain.commands import CommandError, parse_command
 from joyflow.domain.engine import Engine
 from joyflow.domain.gamepad_state import EMPTY_STATE
 from joyflow.domain.profile import GLOBAL_MODE, ActionDef, GamepadMapping, MacroDef, ProfileDef
@@ -30,7 +31,7 @@ from joyflow.services.overlay import MacroPicker
 from joyflow.services.profile_store import ProfileError, ProfileStore
 from joyflow.services.settings_store import SettingsStore
 from joyflow.services.window_control import WindowControl
-from joyflow.ui.keyboard_overlay import HOTKEY_PREFIX
+from joyflow.ui.keyboard_overlay import COMMAND_PREFIX, COMMAND_SEPARATOR, HOTKEY_PREFIX
 
 LOGGER = logging.getLogger("joyflow.controller")
 
@@ -515,7 +516,9 @@ class ControllerService:
         """Run one keyboard-panel action (runs on the Tk thread).
 
         ``hotkey:``-prefixed actions are comma-separated pynput combos run in
-        order ("hotkey:home,shift+end" selects the whole line); anything else
+        order ("hotkey:home,shift+end" selects the whole line);
+        ``command:``-prefixed actions are DSL commands queued on the executor
+        worker like a macro ("command:volume(action=\"mute\")"); anything else
         is typed as literal text into the focused window.
         """
         try:
@@ -524,10 +527,35 @@ class ControllerService:
                     combo = combo.strip()
                     if combo:
                         self._desktop.hotkey(combo)
+            elif text.startswith(COMMAND_PREFIX):
+                self._run_keyboard_commands(text)
             else:
                 self._desktop.type_text(text)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Unable to type from the virtual keyboard")
+
+    def _run_keyboard_commands(self, action: str) -> None:
+        """Queue the commands of one keyboard.toml key on the executor."""
+        raws = [raw for raw in action[len(COMMAND_PREFIX):].split(COMMAND_SEPARATOR) if raw]
+        if not raws:
+            return
+        try:
+            commands = tuple(parse_command(raw) for raw in raws)
+        except CommandError as exc:
+            self._record("error", "keyboard", f"Touche du clavier : commande invalide ({exc})")
+            return
+        name = f"keyboard:{raws[0]}"
+        self._executor.submit(
+            ActionDef(
+                name=name,
+                mode=GLOBAL_MODE,
+                source="keyboard",
+                trigger="press",
+                commands=commands,
+                raw_commands=tuple(raws),
+            )
+        )
+        self._record("info", "keyboard", f"Touche du clavier : {raws[0]}")
 
     # -- macros --------------------------------------------------------
     def show_macro_picker(self) -> bool:

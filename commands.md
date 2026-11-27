@@ -299,10 +299,11 @@ et `Verrou` (Win+L).
 Le fichier t'appartient : l'application le lit à chaque ouverture du clavier
 et ne le réécrit jamais. Chaque bloc `[[keys]]` y est une touche, affichée
 dans l'ordre du fichier ; réordonne, supprime ou ajoute librement, puis
-rouvre le clavier (pas besoin de redémarrer). Deux styles : `hotkey`
+rouvre le clavier (pas besoin de redémarrer). Trois styles : `hotkey`
 (combinaison pynput, tokens séparés par `+`, raccourcis successifs séparés
-par des virgules) ou `text` (texte tapé tel quel — si les deux sont présents,
-`hotkey` gagne) :
+par des virgules), `commands` (commande(s) du DSL — le même que les actions
+et les macros, exécutées comme une chaîne sur l'exécuteur) ou `text`
+(texte tapé tel quel — priorité : `hotkey` puis `commands` puis `text`) :
 
 ```toml
 [[keys]]
@@ -310,9 +311,21 @@ label = "Sél. tout"
 hotkey = "ctrl+a"
 
 [[keys]]
+label = "Muet"
+commands = 'volume(action="mute")'
+
+[[keys]]
+label = "Clic lent"
+commands = ['down(button="left")', 'sleep(ms=150)', 'up(button="left")']
+
+[[keys]]
 label = "Mail"
 text = "moi@exemple.fr"
 ```
+
+Une commande invalide (inconnue, paramètre faux, commande analogique
+`move`/`scroll`/`stick_arrows` réservée au stick) est ignorée et signalée
+dans le journal, comme les autres entrées fautives.
 
 `new_row = true` commence une nouvelle rangée de touches avant celle-ci
 (comme dans `macros.toml`). Jusqu'à 30 touches et 4 rangées (le panneau

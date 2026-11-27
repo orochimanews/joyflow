@@ -310,6 +310,50 @@ def test_keyboard_toggle_opens_types_and_closes(config):
         ctx.database.close()
 
 
+def test_keyboard_command_keys_run_the_dsl(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+
+    panels: list[FakeKeyboardPanel] = []
+
+    def factory(request: KeyboardRequest) -> FakeKeyboardPanel:
+        panel = FakeKeyboardPanel(request)
+        panels.append(panel)
+        return panel
+
+    keyboard = KeyboardOverlay(window_factory=factory, center_cursor=desktop.move_absolute)
+    keyboard.mark_loop_running()
+    ctx.controller._keyboard = keyboard
+    ctx.controller.start()
+    try:
+        assert ctx.controller.show_keyboard("toggle") is True
+        # One command: queued on the executor like a macro and run there.
+        panels[0].request.on_char("command:scroll_steps(amount=3)")
+        assert wait_for(lambda: desktop.scrolls == [3])
+        assert wait_for(lambda: any(
+            stat["name"] == "keyboard:scroll_steps(amount=3)"
+            for stat in ctx.database.top_actions()
+        ))
+        # Several commands run in order (chain of the DSL).
+        panels[0].request.on_char(
+            "command:" + "\x1e".join(['key(keys="ctrl+a")', 'key(keys="ctrl+c")'])
+        )
+        assert wait_for(lambda: desktop.hotkeys == ["ctrl+a", "ctrl+c"])
+        # The keyboard stays open: the user decides when to close it.
+        assert keyboard.is_open is True
+        # An invalid command is reported without typing anything.
+        before = len(desktop.texts)
+        panels[0].request.on_char("command:nope()")
+        time.sleep(0.15)
+        assert len(desktop.texts) == before
+        events = ctx.database.recent_events(limit=60)
+        assert any("commande invalide" in event["message"] for event in events)
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
 def test_run_macro_executes_stored_chain(config):
     desktop = FakeDesktop()
     pad = FakeGamepad(GamepadState())

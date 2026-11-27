@@ -7,7 +7,7 @@
 # Chaque bloc [[keys]] est une touche de la rangée de raccourcis, affichée
 # dans l'ordre du fichier sous les lettres. Réordonne, supprime ou ajoute
 # librement (30 touches au plus, 4 rangées au plus, libellé de 12
-# caractères). Trois réglages par touche :
+# caractères). Quatre réglages par touche :
 #
 #   hotkey  : combinaison pynput, tokens séparés par « + » (ex. "ctrl+a").
 #             Plusieurs raccourcis à la suite : séparés par une virgule
@@ -16,8 +16,11 @@
 #             page_down, f1..f12, lettres, chiffres... et multimédia :
 #             play_pause, media_next, media_previous, volume_up, volume_down,
 #             volume_mute.
-#   text    : texte tapé tel quel dans la fenêtre active (si `hotkey` est
-#             présent, il gagne).
+#   text    : texte tapé tel quel dans la fenêtre active.
+#   commands: commande(s) Joyflow (le même DSL que les actions et les
+#             macros), ex. 'volume(action="mute")' ou
+#             ['click(button="left")', 'sleep(ms=150)', 'up(button="left")'].
+#             Si `hotkey` est présent, il gagne.
 #   new_row : true pour commencer une nouvelle rangée de touches avant
 #             celle-ci (comme dans macros.toml ; 10 touches par rangée).
 #
@@ -51,55 +54,91 @@ label = "→"
 hotkey = "right"
 
 [[keys]]
-label = "F2"
-hotkey = "F2"
-
-[[keys]]
-label = "F5"
-hotkey = "f5"
-
-[[keys]]
-label = "Find"
-hotkey = "ctrl+f"
-
-# ------
-
-[[keys]]
-label = "Copier"
-new_row = true
-hotkey = "ctrl+c"
-
-[[keys]]
-label = "Couper"
-hotkey = "ctrl+x"
-
-[[keys]]
-label = "Coller"
-hotkey = "ctrl+v"
-
-[[keys]]
-label = "Tout"
-hotkey = "ctrl+a"
-
-[[keys]]
-label = "Annuler"
-hotkey = "ctrl+z"
-
-[[keys]]
-label = "Rétablir"
-hotkey = "ctrl+y"
-
-[[keys]]
-label = "Ligne"
-hotkey = "home,shift+end"
-
-[[keys]]
 label = "Begin"
 hotkey = "home"
 
 [[keys]]
 label = "End"
 hotkey = "end"
+
+[[keys]]
+label = "Under"
+hotkey = "shift+enter"
+
+# ------
+
+[[keys]]
+label = "Copy"
+new_row = true
+hotkey = "ctrl+c"
+
+[[keys]]
+label = "Cut"
+hotkey = "ctrl+x"
+
+[[keys]]
+label = "Paste"
+hotkey = "ctrl+v"
+
+[[keys]]
+label = "All"
+hotkey = "ctrl+a"
+
+[[keys]]
+label = "Cancel"
+hotkey = "ctrl+z"
+
+[[keys]]
+label = "Redo"
+hotkey = "ctrl+y"
+
+[[keys]]
+label = "Line"
+hotkey = "home,shift+end"
+
+[[keys]]
+label = "Find"
+hotkey = "ctrl+f"
+
+[[keys]]
+label = "Save"
+hotkey = "ctrl+s"
+
+# ---
+
+[[keys]]
+label = "Folder"
+new_row = true
+hotkey = "ctrl+shift+n"
+
+[[keys]]
+label = "Rename"
+hotkey = "F2"
+
+[[keys]]
+label = "Console"
+# Commande Joyflow : ouvre une console dans le dossier affiché par
+# l'Explorateur au premier plan (shell="powershell" pour PowerShell).
+commands = ['open_console(shell="cmd")']
+
+[[keys]]
+label = "Cfolder"
+# mkdir nom
+commands = [
+  'open_console(shell="cmd")',
+  'sleep(ms=1500)',
+  'text(value="mkdir ")',
+]
+
+[[keys]]
+label = "Cname"
+# ren ancienom nouveaunom
+commands = [
+  'open_console(shell="cmd")',
+  'sleep(ms=1500)',
+  'text(value="ren ")',
+]
+
 
 # Autres idées — décommente pour les ajouter au panneau :
 #
@@ -114,3 +153,15 @@ hotkey = "end"
 # [[keys]]
 # label = "Mail"
 # text = "moi@exemple.fr"
+#
+# Commandes Joyflow (DSL des actions/macros) — masquer le clavier, changer
+# de mode, ouvrir un site... une seule commande ou une liste :
+#
+# [[keys]]
+# label = "Masquer"
+# commands = ['keyboard(value="off")']
+#
+
+# [[keys]]
+# label = "Clic lent"
+# commands = ['down(button="left")', 'sleep(ms=150)', 'up(button="left")']

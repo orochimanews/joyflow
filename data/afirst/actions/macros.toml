@@ -55,12 +55,57 @@ name = "Desk"
 commands = ['key(keys="win+d")']
 
 [[macro]]
-name = "Console"
-commands = ['open_console()']
+name = "Refresh"
+commands = ['key(keys="f5")']
+
+[[macro]]
+name = "Clipboard"
+commands = ['key(keys="win+v")']
 
 [[macro]]
 name = "Quit_prog"
 commands = ['key(keys="alt+f4")']
+
+# ---
+
+[[macro]]
+name = "Console"
+new_row = true
+commands = ['open_console()']
+
+[[macro]]
+name = "Pnpm_dev"
+commands = [
+  'open_console(shell="cmd")',
+  "sleep(ms=1500)",
+  'text(value="pnpm dev")',
+  "sleep(ms=300)",
+  'key(keys="enter")',
+]
+
+[[macro]]
+name = "Stop_dev"
+label = "Ctrl+C"
+commands = ['key(keys="ctrl+c")']
+
+# ---
+
+[[macro]]
+name = "New_chat"
+new_row = true
+commands = ['key(keys="ctrl+shift+o")']
+
+[[macro]]
+name = "Dictation"
+commands = ['key(keys="ctrl+shift+d")']
+
+[[macro]]
+name = "Antidict"
+commands = ['key(keys="ctrl+m")']
+
+[[macro]]
+name = "screenshot"
+commands = ['key(keys="win+print_screen")']
 
 # ---
 
@@ -86,8 +131,45 @@ commands = ["quit()"]
 
 
 
+
 # Contrôle de l'application elle-même.
 # `quit` ferme Joyflow : à n'utiliser que si tu peux le relancer
 # (par exemple via la macro `restart`).
 # `new_row = true` est l'exemple du retour à la ligne : les blocs
 # ci-dessous commencent sur une nouvelle ligne du sélecteur.
+
+# win settings commands = ['key(keys="win+i")']
+
+# win menu commands = ['key(keys="win+x")']
+
+# commands = ['key(keys="alt+tab")']
+
+# task commands = ['key(keys="ctrl+shift+esc")']
+
+
+
+# [[macro]]
+# name = "chrome_extensions"
+# label = "Chrome extensions"
+# commands = [
+#  'key(keys="win+r")',
+#  "sleep(ms=300)",
+#  'text(value="chrome chrome://extensions")',
+#  "sleep(ms=200)",
+#  'key(keys="enter")',
+# ]
+
+# [[macro]]
+# name = "youtube_search"
+# label = "YouTube 🔍"
+# commands = [
+#  'open(target="https://www.youtube.com")',
+#  "sleep(ms=2500)",
+#  'key(keys="/")'
+# ]
+
+# Créer un nouveau dossier dans l'explorateur ou sur le bureau (raccourci seul).
+# Ctrl+Shift+N ouvre aussi l'incognito dans Chrome : la macro ne fait rien de
+# plus que le raccourci, l'effet dépend de la fenêtre au premier plan.
+
+# commands = ['text(value="Bonjour")']

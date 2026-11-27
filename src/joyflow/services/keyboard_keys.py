@@ -18,6 +18,10 @@ at the bottom of the panel:
     hotkey = "play_pause"
     new_row = true            # start a new row of keys before this one
 
+    [[keys]]
+    label = "Grille"
+    commands = ['mode(name="grid")']  # full DSL command, like macros.toml
+
 Keys can be reordered, removed or added freely (up to ``MAX_UTILITY_KEYS``,
 at most ``MAX_UTILITY_ROWS`` rows on screen). Resilience rule (same as the
 profiles): an unreadable file must never break the app — the bundled
@@ -33,8 +37,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from joyflow.domain.commands import ANALOG_COMMANDS, parse_commands
 from joyflow.paths import data_dir, resources_dir
 from joyflow.ui.keyboard_overlay import (
+    COMMAND_PREFIX,
+    COMMAND_SEPARATOR,
     HOTKEY_PREFIX,
     MAX_KEY_LABEL,
     MAX_UTILITY_KEYS,
@@ -93,8 +100,9 @@ DEFAULT_BREAKS: frozenset[int] = frozenset({10, 20})
 class KeyboardKeys:
     """Parsed utility keys plus the problems found while reading the file.
 
-    ``keys`` holds only valid ``(label, action)`` pairs — the action is either
-    a ``hotkey:``-prefixed combo sequence or the literal text to type — and
+    ``keys`` holds only valid ``(label, action)`` pairs — the action is a
+    ``hotkey:``-prefixed combo sequence, a ``command:``-prefixed DSL command
+    (several serialized back to back) or the literal text to type — and
     ``breaks`` the indices that start a new row (``new_row = true``).
     """
 
@@ -191,7 +199,8 @@ def _parse_entry(index: int, entry: object) -> tuple[tuple[str, str], bool] | st
     """Validate one ``[[keys]]`` entry.
 
     Returns the ``((label, action), new_row)`` pair, a French error message
-    for the journal, or ``None`` for an empty block.
+    for the journal, or ``None`` for an empty block. ``hotkey`` wins over
+    ``commands``, which wins over ``text``.
     """
     if not isinstance(entry, dict):
         return f"touche #{index + 1} : bloc [[keys]] attendu"
@@ -211,6 +220,30 @@ def _parse_entry(index: int, entry: object) -> tuple[tuple[str, str], bool] | st
         if not _valid_hotkey(combo):
             return f"touche '{label}' : 'hotkey' invalide ({combo!r})"
         return ((label, HOTKEY_PREFIX + combo), new_row)
+    raw_commands = entry.get("commands")
+    if raw_commands is not None:
+        if isinstance(raw_commands, str):
+            raw_commands = [raw_commands]
+        if not isinstance(raw_commands, list) or not raw_commands or not all(
+            isinstance(item, str) and item.strip() for item in raw_commands
+        ):
+            return (
+                f"touche '{label}' : 'commands' doit être une commande ou une "
+                "liste de commandes non vides"
+            )
+        raws = tuple(item.strip() for item in raw_commands)
+        calls, errors = parse_commands(list(raws))
+        if not errors:
+            errors = [
+                f"'{call.raw}' : commande analogique (stick), "
+                "impossible depuis une touche du clavier"
+                for call in calls
+                if call.name in ANALOG_COMMANDS
+            ]
+        if errors:
+            return f"touche '{label}' : {errors[0]}"
+        action = COMMAND_PREFIX + COMMAND_SEPARATOR.join(raws)
+        return ((label, action), new_row)
     text = entry.get("text")
     if text is not None:
         value = str(text)

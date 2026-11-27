@@ -73,6 +73,13 @@ _SPECIAL_CHARS = {"space": " ", "backspace": "\b", "enter": "\n"}
 # run in order ("hotkey:home,shift+end").
 HOTKEY_PREFIX = "hotkey:"
 
+# Prefix marking a command action emitted by the panel and executed through
+# the same executor as macros and profile actions ("command:volume(...)"").
+# Several commands are serialized back to back (one ``COMMAND_SEPARATOR``
+# between each raw string); the controller splits and parses them there.
+COMMAND_PREFIX = "command:"
+COMMAND_SEPARATOR = "\x1e"  # record separator: cannot appear in a TOML value
+
 # Escape and Suppr are not characters: they go through the hotkey channel
 # (pynput Key names resolved by the desktop backend).
 _SPECIAL_HOTKEYS = {"esc": HOTKEY_PREFIX + "esc", "del": HOTKEY_PREFIX + "del"}
@@ -799,6 +806,8 @@ class KeyboardPanel:
 
 
 __all__ = [
+    "COMMAND_PREFIX",
+    "COMMAND_SEPARATOR",
     "HOTKEY_PREFIX",
     "KEYBOARD_LAYOUTS",
     "KEYBOARD_POSITIONS",
