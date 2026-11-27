@@ -31,6 +31,8 @@ from joyflow.services.overlay import MacroPicker
 from joyflow.services.profile_store import ProfileError, ProfileStore
 from joyflow.services.settings_store import SettingsStore
 from joyflow.services.window_control import WindowControl
+from joyflow.services.words import WordsOptions, WordsOverlay, set_clipboard_text
+from joyflow.services.words_store import load_words, save_words
 from joyflow.ui.keyboard_overlay import COMMAND_PREFIX, COMMAND_SEPARATOR, HOTKEY_PREFIX
 
 LOGGER = logging.getLogger("joyflow.controller")
@@ -49,12 +51,14 @@ class ControllerService:
         enable_global_hotkeys: bool = True,
         app_exit: AppExitManager | None = None,
         keyboard_keys_path: Path | None = None,
+        words_path: Path | None = None,
     ) -> None:
         self._config = config
         self._settings_store = settings_store
         self._profiles = profile_store
         self._db = database
         self._keyboard_keys_path = keyboard_keys_path
+        self._words_path = words_path
         self._gamepad_factory = gamepad_factory or PyGameGamepad
         self._desktop_factory = desktop_factory or PynputDesktop
         self._enable_global_hotkeys = enable_global_hotkeys
@@ -98,6 +102,12 @@ class ControllerService:
             # When the panel shows, the pointer is moved to its middle: the
             # keyboard is driven with the gamepad cursor. Goes through the
             # desktop backend like every mouse move (testable).
+            center_cursor=desktop.move_absolute,
+        )
+        # Words panel: copies on click, edits are written back to
+        # data/words.toml (the file is re-read at every open).
+        self._words = WordsOverlay(
+            on_closed=lambda: self._record("info", "words", "Panneau de mots masqué"),
             center_cursor=desktop.move_absolute,
         )
 
@@ -149,6 +159,7 @@ class ControllerService:
         self._hotkeys.stop()
         self._picker.close()
         self._keyboard.close()
+        self._words.close()
         self._executor.stop()
         if self._gamepad is not None and hasattr(self._gamepad, "close"):
             self._gamepad.close()
@@ -437,6 +448,10 @@ class ControllerService:
         return self._keyboard
 
     @property
+    def words_overlay(self) -> WordsOverlay:
+        return self._words
+
+    @property
     def window_control(self) -> WindowControl:
         return self._window_control
 
@@ -572,6 +587,93 @@ class ControllerService:
             )
         )
         self._record("info", "keyboard", f"Touche du clavier : {raws[0]}")
+
+    # -- words panel ------------------------------------------------------
+    def show_words(self, value: str = "toggle", position: str | None = None) -> bool:
+        """Show, hide or toggle the words panel (``words()`` command).
+
+        ``off`` always succeeds, even when nothing was open; ``on``/``toggle``
+        return False only when the panel cannot be shown (headless mode,
+        disabled setting or empty words.toml). The words (``data/words.toml``)
+        are re-read on every open: the file is the source of truth, and edits
+        made in the panel are written back to it.
+
+        ``position=None`` (the command default) means "use the placement of
+        the ``[words]`` section of ``data/settings.toml``".
+        """
+        if value == "off" or (value == "toggle" and self._words.is_open):
+            return self._hide_words()
+        settings = self._settings_store.get().words
+        if not settings.enabled:
+            self._record(
+                "warning",
+                "words",
+                "Panneau de mots désactivé (enabled = false dans [words] de settings.toml)",
+            )
+            return False
+        loaded = load_words(self._words_path)
+        if loaded.errors:
+            self._record(
+                "warning",
+                "words",
+                "Panneau de mots : " + "; ".join(loaded.errors),
+            )
+        if not loaded.words:
+            self._record(
+                "warning",
+                "words",
+                "Aucun mot à afficher ([[words]] de data/words.toml est vide)",
+            )
+            return False
+        opened = self._words.open(
+            WordsOptions(
+                layout=settings,
+                words=loaded.words,
+                breaks=loaded.breaks,
+                position=position if position is not None else settings.position,
+                x=settings.x,
+                y=settings.y,
+                center_cursor=settings.center_cursor,
+            ),
+            on_copy=self._copy_word,
+            on_words_changed=self._persist_words,
+        )
+        if opened:
+            self._record(
+                "info",
+                "words",
+                f"Panneau de mots affiché ({len(loaded.words)} mots, {settings.position})",
+            )
+        else:
+            self._record(
+                "warning",
+                "words",
+                "Panneau de mots indisponible (mode sans fenêtre)",
+            )
+        return opened
+
+    def _hide_words(self) -> bool:
+        if self._words.hide():
+            self._record("info", "words", "Panneau de mots masqué")
+        return True
+
+    def _copy_word(self, text: str) -> None:
+        """Copy one word to the clipboard (runs on the Tk panel thread)."""
+        try:
+            set_clipboard_text(text)
+            self._record("info", "words", f"Mot copié : {text}")
+        except Exception:  # noqa: BLE001 - a busy clipboard must not break the panel
+            LOGGER.exception("Unable to copy the word to the clipboard")
+            self._record("error", "words", f"Copie impossible : {text}")
+
+    def _persist_words(self, words: tuple[str, ...]) -> None:
+        """Write the panel edits back to data/words.toml (Tk panel thread)."""
+        try:
+            save_words(self._words_path, words)
+            self._record("info", "words", f"Mots enregistrés dans words.toml ({len(words)})")
+        except Exception:  # noqa: BLE001 - a failed save must not break the panel
+            LOGGER.exception("Unable to save data/words.toml")
+            self._record("error", "words", "Écriture de words.toml impossible")
 
     # -- macros --------------------------------------------------------
     def show_macro_picker(self) -> bool:

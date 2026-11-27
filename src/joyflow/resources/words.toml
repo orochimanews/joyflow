@@ -1,0 +1,56 @@
+# Mots et phrases du panneau « Mots » (commande words()).
+#
+# Ce fichier t'appartient : l'application le lit à chaque ouverture du
+# panneau et ne le réécrit que quand tu confirmes une modification depuis
+# le panneau lui-même (input édité, ⧉ copie, ajout, suppression)
+# — les commentaires écrits à la main sont alors remplacés par cet en-tête.
+#
+# Chaque bloc [[words]] est un mot ou une phrase : ⧉ copie le champ du
+# bloc, on supprime un mot en vidant son champ, et on édite en écrivant
+# dans l'input. Réordonne, supprime ou ajoute librement
+# (24 mots au plus, 200 caractères par mot). Deux clés par bloc :
+#
+#   text    : ce qui est copié (obligatoire).
+#   new_row : true pour commencer une nouvelle rangée de blocs avant
+#             celui-ci (le nombre de colonnes se règle dans settings.toml).
+#
+# Si le fichier devient illisible, les mots par défaut (ci-dessous) reprennent
+# et l'erreur est signalée dans le journal. Une entrée invalide est ignorée
+# sans bloquer les autres.
+
+[[words]]
+text = "Bonjour !"
+
+[[words]]
+text = "Merci beaucoup"
+
+[[words]]
+text = "S'il vous plaît"
+
+[[words]]
+text = "Au revoir, à bientôt !"
+
+[[words]]
+text = "Oui"
+
+[[words]]
+text = "Non"
+
+# new_row = true : ce bloc commence une nouvelle rangée de blocs.
+[[words]]
+text = "Bonjour, ça va ?"
+new_row = true
+
+[[words]]
+text = "Pardon, excusez-moi"
+
+# Autres idées — décommente pour les ajouter au panneau :
+#
+# [[words]]
+# text = "moi@exemple.fr"
+#
+# [[words]]
+# text = "10 rue des Exemples, 75000 Paris"
+#
+# [[words]]
+# text = "Bien joué !"

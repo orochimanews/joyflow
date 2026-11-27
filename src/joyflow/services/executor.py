@@ -66,6 +66,8 @@ class ControlApi(Protocol):
         self, value: str, layout: str, scale: float, position: str | None
     ) -> bool: ...
 
+    def show_words(self, value: str, position: str | None) -> bool: ...
+
     def show_window(self, value: str) -> bool: ...
 
 
@@ -376,6 +378,14 @@ class RoutineExecutor:
                 str(call.get("value", "toggle")),
                 str(call.get("layout", "azerty")),
                 float(call.get("scale", 1.0)),
+                call.get("position"),
+            )
+        elif name == "words":
+            # Best effort like keyboard(): the service logs a warning in
+            # headless mode instead of failing the chain. A ``position`` not
+            # given in the command stays None: the [words] settings apply.
+            self._controls.show_words(
+                str(call.get("value", "toggle")),
                 call.get("position"),
             )
         elif name == "window":

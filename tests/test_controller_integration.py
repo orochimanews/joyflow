@@ -10,6 +10,7 @@ from joyflow.services.context import build_context
 from joyflow.services.keyboard import KeyboardOverlay, KeyboardRequest
 from joyflow.services.overlay import MacroPicker, OverlayRequest
 from joyflow.services.window_control import WindowControl
+from joyflow.services.words import WordsOverlay, WordsRequest
 from tests.conftest import wait_for
 
 
@@ -307,6 +308,105 @@ def test_keyboard_toggle_opens_types_and_closes(config):
         assert keyboard.is_open is False
         events = ctx.database.recent_events(limit=60)
         assert any("Clavier virtuel masqué" in event["message"] for event in events)
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+@dataclass
+class FakeWordsPanel:
+    """Stand-in for the Tk words panel: no real window during tests."""
+
+    request: WordsRequest
+    closed: bool = False
+
+    def start(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_words_panel_opens_copies_and_persists(config, monkeypatch):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    # Keep the test hermetic: no write to the real Windows clipboard.
+    copied: list[str] = []
+    monkeypatch.setattr(
+        "joyflow.services.controller_service.set_clipboard_text",
+        lambda text: copied.append(text),
+    )
+
+    panels: list[FakeWordsPanel] = []
+
+    def factory(request: WordsRequest) -> FakeWordsPanel:
+        panel = FakeWordsPanel(request)
+        panels.append(panel)
+        return panel
+
+    words = WordsOverlay(window_factory=factory, center_cursor=desktop.move_absolute)
+    words.mark_loop_running()
+    ctx.controller._words = words
+    ctx.controller.start()
+    try:
+        # First press: the panel opens with the template words.
+        assert ctx.controller.show_words("toggle") is True
+        assert words.is_open is True
+        assert len(panels) == 1
+        request = panels[0].request
+        assert request.options.words[0] == "Bonjour !"
+        assert request.options.breaks == frozenset({6})
+        assert request.center_cursor is not None
+        request.center_cursor(960, 540)
+        assert desktop.moves_absolute == [(960, 540)]
+        # Copier writes to the clipboard (through the patched backend).
+        request.on_copy("Bonjour !")
+        assert copied == ["Bonjour !"]
+        # A panel edit is written back to data/words.toml.
+        request.on_words_changed(("Bonjour !", "Merci beaucoup", "Nouveau mot"))
+        saved = (config.data_dir / "words.toml").read_text(encoding="utf-8")
+        assert "Nouveau mot" in saved
+        # The panel stays open: copying is meant to be repeated.
+        assert words.is_open is True
+        # Second press: toggle — the panel closes.
+        assert ctx.controller.show_words("toggle") is True
+        assert words.is_open is False
+        assert panels[0].closed is True
+        events = ctx.database.recent_events(limit=60)
+        assert any("Panneau de mots masqué" in event["message"] for event in events)
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_words_disabled_in_settings_refuses_and_warns(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.settings_store.update({"words": {"enabled": False}})
+    ctx.controller.start()
+    try:
+        assert ctx.controller.show_words("toggle") is False
+        events = ctx.database.recent_events(limit=50)
+        assert any("désactivé" in event["message"] for event in events)
+        # Hiding while nothing is open is still a success.
+        assert ctx.controller.show_words("off") is True
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()
+
+
+def test_words_empty_file_refuses_and_warns(config):
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    (config.data_dir / "words.toml").write_text("# empty on purpose\n", encoding="utf-8")
+    ctx.controller.start()
+    try:
+        assert ctx.controller.show_words("toggle") is False
+        events = ctx.database.recent_events(limit=50)
+        assert any("Aucun mot" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
         ctx.database.close()

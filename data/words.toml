@@ -1,0 +1,23 @@
+# Mots et phrases du panneau « Mots » (commande words()).
+#
+# Chaque bloc [[words]] est un mot ou une phrase : le panneau permet de
+# le copier, de le coller dans la fenêtre active et de l'éditer en
+# écrivant dans son input. Le fichier est relu à chaque ouverture :
+# édite-le à la main puis rouvre le panneau (pas besoin de redémarrer).
+# Les mots modifiés ou ajoutés depuis le panneau sont écrits ici.
+#
+# Clés : text (requis, 200 caractères au plus) et new_row (true pour
+# commencer une nouvelle rangée de blocs). 24 mots au plus.
+
+# quitter le panneau avec echap
+
+[[words]]
+text = "Oui"
+
+[[words]]
+text = "Bonjour, ça va ?"
+
+
+[[words]]
+new_row = true
+text = "Viture Pro 2"

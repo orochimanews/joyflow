@@ -154,6 +154,10 @@ commands = ['key(keys="ctrl+-")']
 label = "Zoom +"
 commands = ['key(keys="ctrl+=")']
 
+[[keys]]
+label = "Ferm. mots"
+commands = ['words(value="off")']
+
 
 # Autres idées — décommente pour les ajouter au panneau :
 #

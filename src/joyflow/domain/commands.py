@@ -289,6 +289,18 @@ COMMANDS: dict[str, CommandSpec] = {
             _p("sep", "str", "Séparateur entre les éléments.", " "),
         ),
     ),
+    "words": CommandSpec(
+        name="words",
+        summary="Affiche ou masque le panneau de mots et phrases à copier.",
+        category="keyboard",
+        example='words(value="toggle")',
+        params=(
+            _p("value", "str", "Action à appliquer.", "toggle", choices=("toggle", "on", "off")),
+            # Default None: the placement of [words] in data/settings.toml
+            # applies unless the command gives its own position.
+            _p("position", "str", "Placement à l'écran (défaut : réglage settings.toml).", None, choices=("center", "bottom", "top", "left", "right")),
+        ),
+    ),
     "keyboard": CommandSpec(
         name="keyboard",
         summary="Affiche ou masque le clavier virtuel (touches cliquables au curseur).",

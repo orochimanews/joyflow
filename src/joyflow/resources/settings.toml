@@ -69,6 +69,27 @@ position = "bottom"
 # Centre le curseur au milieu du panneau quand il s'ouvre (visée à la manette).
 center_cursor = true
 
+[words]
+# Panneau de mots/phrases à copier ouvert par words() : chaque bloc est un
+# input éditable, les boutons Copier/Coller du bandeau copient le mot
+# sélectionné ou le collent dans la fenêtre active. Les mots vivent dans
+# data/words.toml ; les blocs sont larges par défaut (phrases longues).
+enabled = true         # false : la commande words() ne fait rien
+block_width = 260      # width of one block (60 to 480 px)
+block_height = 36      # height of one block (24 to 96 px)
+gap = 12               # space between blocks (0 to 48 px)
+columns = 4            # maximum blocks per visual row (1 to 14)
+font_size = 10         # label text size (7 to 20)
+# Placement à l'écran : "center", "bottom", "top", "left" ou "right".
+position = "center"
+# Position personnalisée : décommentez et mettez un nombre de PIXELS depuis
+# le bord de l'écran (x = bord gauche, y = bord haut). Clé absente = la
+# valeur de "position" ci-dessus s'applique pour cet axe.
+# x = 100
+# y = 640
+# Centre le curseur au milieu du panneau quand il s'ouvre (visée à la manette).
+center_cursor = true
+
 [tobii]
 # Tobii Eye Tracker integration via tobii_stream_engine.dll.
 enabled = true

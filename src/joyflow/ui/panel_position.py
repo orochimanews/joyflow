@@ -16,7 +16,7 @@ _EDGE_MARGIN = 12  # gap for the top/left/right presets
 # "bottom" preset: gap above the Windows taskbar. A bit more than the bare
 # minimum so the panel floats clearly higher ("un peu en bas de l'écran"
 # sans toucher la barre des tâches).
-_BOTTOM_MARGIN = 120
+_BOTTOM_MARGIN = 200
 
 _MAX_OFFSET = 10000  # sanity cap for hand-edited settings.toml values
 

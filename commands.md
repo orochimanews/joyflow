@@ -359,6 +359,48 @@ commands = ['keyboard(value="toggle")']
 commands = ['keyboard(value="on", layout="qwerty", scale=1.4, position="bottom")']
 ```
 
+### `words`
+
+Affiche ou masque le **panneau de mots** : des blocs de mots ou de phrases
+stockés dans **`data/words.toml`**, éditables directement dans le panneau.
+
+Chaque bloc est un **input** : clique un bloc pour le sélectionner, tape dans
+son input pour corriger ou inventer un mot (Entrée ou clic ailleurs
+enregistre dans `words.toml`). À droite de chaque champ, l'icône **⧉** copie
+le texte du champ dans le presse-papiers (le bloc flashe et le titre affiche
+« Copié ✓ ») — le texte copié est celui du champ, même non encore enregistré.
+
+Pour **supprimer** un mot, vide son champ : il disparaît à
+l'enregistrement. Le bloc en pointillés **+ Ajouter** ajoute un nouveau mot.
+Un mot marqué `new_row = true` dans le fichier commence une nouvelle rangée
+de blocs. Le nombre de colonnes, la taille des blocs, la police et le
+placement se règlent dans la section `[words]` de `data/settings.toml` (avec
+`enabled = false` pour couper la commande).
+
+Le panneau **reste ouvert** jusqu'au ✕ ou à Échap — les copies se répètent.
+Le fichier est relu à chaque ouverture : c'est lui la référence, les
+éditions à la main s'appliquent en rouvrant le panneau (pas besoin de
+redémarrer). Si le fichier devient illisible, les mots par défaut reprennent
+et l'erreur est signalée dans le journal.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `value` | `toggle`, `on`, `off` | `toggle` | Basculer, afficher ou masquer |
+| `position` | `center`, `bottom`, `top`, `left`, `right` | `settings.toml` | Placement à l'écran |
+
+Nécessite la fenêtre Joyflow : en mode `--headless` la commande journalise un
+avertissement et ne bloque jamais.
+
+Exemple :
+
+```toml
+[[action]]
+name = "mots"
+mode = "*"
+button = "lb"
+commands = ['words(value="toggle")']
+```
+
 ## Enchaînement
 
 ### `sleep`

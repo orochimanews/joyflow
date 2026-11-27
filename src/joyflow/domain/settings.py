@@ -101,6 +101,23 @@ class MacroPickerSettings(PanelPlacementSettings):
     font_size: int = Field(default=10, ge=7, le=20)
 
 
+class WordsSettings(PanelPlacementSettings):
+    """Layout and placement of the words panel (``words()`` command).
+
+    ``enabled = false`` makes the ``words()`` command a no-op that is logged.
+    Blocks flow on rows capped at ``columns``; ``block_width``/``block_height``
+    size one word block, ``font_size`` is the label size (Tk points).
+    """
+
+    enabled: bool = True
+    # Blocks are wide by default: they hold whole phrases.
+    block_width: int = Field(default=260, ge=60, le=480)
+    block_height: int = Field(default=36, ge=24, le=96)
+    gap: int = Field(default=12, ge=0, le=48)
+    columns: int = Field(default=4, ge=1, le=14)
+    font_size: int = Field(default=10, ge=7, le=20)
+
+
 class KeyboardSettings(PanelPlacementSettings):
     """Placement of the virtual keyboard panel.
 
@@ -137,6 +154,7 @@ class Settings(BaseModel):
     hotkeys: HotkeySettings = Field(default_factory=HotkeySettings)
     overlay: OverlaySettings = Field(default_factory=OverlaySettings)
     macro_picker: MacroPickerSettings = Field(default_factory=MacroPickerSettings)
+    words: WordsSettings = Field(default_factory=WordsSettings)
     keyboard: KeyboardSettings = Field(default_factory=KeyboardSettings)
     tobii: TobiiSettings = Field(default_factory=TobiiSettings)
 

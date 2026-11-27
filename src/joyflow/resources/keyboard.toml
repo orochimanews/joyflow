@@ -186,6 +186,10 @@ hotkey = "win+l"
 # commands = ['keyboard(value="off")']
 #
 # [[keys]]
+# label = "Ferm. mots"
+# commands = ['words(value="off")']  # ferme le panneau de mots
+#
+# [[keys]]
 # label = "Grille"
 # commands = ['mode(name="grid")']
 #

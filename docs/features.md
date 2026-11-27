@@ -35,6 +35,7 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Macros stockées | `MacroDef`, `macros.toml` | `domain/profile.py`, `services/profile_store.py` | `macros.toml` |
 | Sélecteur de macros | `MacroPicker`, `macro()` | `services/overlay.py`, `ui/macro_overlay.py` | `[macro_picker]` de `settings.toml` (placement `position`/`x`/`y`, `center_cursor`, géométrie) |
 | Clavier virtuel | `keyboard()`, `KeyboardOverlay` | `services/keyboard.py`, `ui/keyboard_overlay.py`, `services/keyboard_keys.py`, `services/executor.py` | touches utilitaires `hotkey`/`commands`/`text` dans `data/keyboard.toml`, placement `[keyboard]` de `settings.toml` (`position`, `x`, `y`, `center_cursor`) |
+| Panneau de mots | `words()`, `WordsOverlay` | `services/words.py`, `ui/words_overlay.py`, `services/words_store.py`, `services/executor.py` | mots/phrases éditables dans `data/words.toml` (`text`, `new_row`), icône ⧉ de copie par bloc (suppression = champ vidé), placement `[words]` de `settings.toml` (`enabled`, `position`, `x`, `y`, `center_cursor`, géométrie) |
 | Écriture cyclique | `write()`, `_write_cycle`, `_WriteCycle` | `domain/commands.py`, `services/executor.py` | mode `write` du profil (`actions/write.toml`) |
 | Fenêtre afficher/masquer | `window()`, `WindowControl` | `services/window_control.py`, `services/controller_service.py`, `ui/window.py`, `services/executor.py` | — |
 | Cycle de vie app | `refresh()`, `restart()`, `quit()`, `AppExitManager` | `services/app_exit.py`, `__main__._exit_from_command` | — |

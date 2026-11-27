@@ -2,6 +2,14 @@
 
 ## Terminé
 
+- [x] Panneau de mots (`words()`) : blocs de mots/phrases de `data/words.toml`
+      copiés dans le presse-papiers, boutons Copier/Coller du bandeau
+      (collage dans la fenêtre active), édition en écrivant dans l'input de
+      chaque bloc (écriture dans `words.toml`, le fichier est relu à chaque
+      ouverture), blocs `new_row`, réglages `[words]` de `settings.toml`
+      (`enabled`, géométrie, placement). Nouveaux modules
+      `services/words.py`, `services/words_store.py`, `ui/words_overlay.py`.
+
 - [x] Overlays hors de Win+Tab : le carré de mode apparaissait parfois comme un
       programme à part dans la vue des tâches (le style `WS_EX_TOOLWINDOW`
       n'était appliqué qu'une fois, et Tk peut recréer la fenêtre wrapper en

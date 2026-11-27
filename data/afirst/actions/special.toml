@@ -22,6 +22,12 @@ button = "lt"
 commands = ['key(keys="alt+f4")']
 
 
+[[action]]
+name = "specwords"
+mode = "special"
+button = "rb"
+commands = ['words(value="toggle")']
+
 
 
 

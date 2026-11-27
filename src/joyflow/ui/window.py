@@ -170,6 +170,7 @@ class JoyflowWindow:
         controller = self._context.controller
         controller.macro_picker.mark_loop_running()
         controller.keyboard_overlay.mark_loop_running()
+        controller.words_overlay.mark_loop_running()
         controller.window_control.set_visible(True)
 
     def _on_toggle_joy(self) -> None:

@@ -136,9 +136,6 @@ commands = ["quit()"]
 
 
 
-
-
-
 # Contrôle de l'application elle-même.
 # `quit` ferme Joyflow : à n'utiliser que si tu peux le relancer
 # (par exemple via la macro `restart`).

@@ -24,6 +24,7 @@ class FakeControls:
         self.refresh_ok = True
         self.exit_requests: list[bool] = []
         self.keyboard_calls: list[tuple[str, str, float, str]] = []
+        self.words_calls: list[tuple[str, str | None]] = []
         self.window_calls: list[str] = []
 
     def set_mode(self, name: str) -> bool:
@@ -65,6 +66,10 @@ class FakeControls:
         self, value: str, layout: str, scale: float, position: str | None
     ) -> bool:
         self.keyboard_calls.append((value, layout, scale, position))
+        return True
+
+    def show_words(self, value: str, position: str | None) -> bool:
+        self.words_calls.append((value, position))
         return True
 
     def show_window(self, value: str) -> bool:
@@ -494,6 +499,20 @@ def test_keyboard_command_passes_options_to_controls(setup):
         ("toggle", "azerty", 1.0, None),
         ("on", "qwerty", 1.5, "bottom"),
         ("off", "azerty", 1.0, None),
+    ]
+
+
+def test_words_command_passes_options_to_controls(setup):
+    executor, _, controls, _ = setup
+    executor.submit(action("words()"))
+    executor.submit(action('words(value="on", position="bottom")'))
+    executor.submit(action('words(value="off")'))
+    wait_idle(executor)
+    assert controls.words_calls == [
+        # No position in the command: None (the [words] settings apply).
+        ("toggle", None),
+        ("on", "bottom"),
+        ("off", None),
     ]
 
 
