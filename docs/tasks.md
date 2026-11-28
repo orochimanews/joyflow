@@ -146,7 +146,11 @@
       CPU) est moins réactive que la dictée intégrée de Windows, qui écrit en
       continu. Voir « Idées hors périmètre » pour la variante streaming.
 - [x] Commandes de cycle de vie : `refresh()` (recharge le profil actif et
-      réapplique les réglages), `restart()` (arrêt propre puis relance
+      réapplique les réglages — `data/settings.toml` est relu à chaque
+      `refresh()`, donc une édition manuelle à chaud, p. ex. le raccourci
+      `[hotkeys] toggle_joy`, s'applique sans redémarrage ; les commentaires
+      du fichier restent perdus à la réécriture), `restart()` (arrêt propre
+      puis relance
       automatique d'une nouvelle instance, `--delay-start` interne pour
       laisser le port se libérer) et `quit()` (arrêt propre). Arrêt piloté par
       `AppExitManager` (`services/app_exit.py`) : le gestionnaire enregistré

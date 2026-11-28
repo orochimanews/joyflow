@@ -22,7 +22,7 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Mapping manette | `GamepadMapping`, `PyGameGamepad` | `inputs/gamepad.py` | `gamepad.toml` |
 | Gâchettes seuil | `trigger_threshold` | `Engine.update` | — |
 | Hotkey global | `GlobalHotkeyManager` | `services/hotkeys.py` | `[hotkeys]` de `settings.toml` |
-| Paramètres | `Settings`, `SettingsStore` | `data/settings.toml` | `refresh()` / redémarrage |
+| Paramètres | `Settings`, `SettingsStore` | `data/settings.toml` relu à `refresh()` / redémarrage |
 | Thème fenêtre | `ctk.set_appearance_mode` | `settings.ui.theme` | `ui/window.py` |
 | Taille police fenêtre | `CTkFont` | `settings.ui.font_size` | `ui/window.py` |
 | Vitesse curseur | `CursorSettings.speed` | `settings.cursor.speed` × `move()` | `data/settings.toml` |
@@ -76,7 +76,8 @@ journal, l'application tourne normalement. Ne pas confondre avec
 l'état, journalise, et appelle `RoutineExecutor.release_all()` à la
 désactivation. Le commutateur de la fenêtre de contrôle appelle
 `set_joy()`. Le raccourci global et la commande `joy` passent par le même
-service.
+service. Le combo `[hotkeys] toggle_joy` de `data/settings.toml` est relu à
+chaque `refresh()` : changer le raccourci à chaud s'applique sans redémarrage.
 
 ### Modes
 

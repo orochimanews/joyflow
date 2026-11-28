@@ -17,9 +17,9 @@ from joyflow.paths import resources_dir
 LOGGER = logging.getLogger("joyflow.settings")
 
 _FILE_HEADER = (
-    "# Joyflow settings. Edit by hand while the app is stopped, then run the\n"
-    "# refresh() command (or restart) to apply. Saved back by the app when a\n"
-    "# profile switch persists the active profile.\n\n"
+    "# Joyflow settings. Edit by hand, then run the refresh() command (or\n"
+    "# restart) to apply. The app rewrites the file on a profile switch:\n"
+    "# edits and comments made before a refresh() are lost when that happens.\n\n"
 )
 
 

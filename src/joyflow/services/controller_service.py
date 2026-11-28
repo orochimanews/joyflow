@@ -335,9 +335,25 @@ class ControllerService:
 
     def refresh_app(self) -> bool:
         """Reload the active profile and re-apply live settings (refresh())."""
+        # Re-read data/settings.toml FIRST: hand edits (hotkey, cursor
+        # multipliers, panel placement) apply without a restart. The file is
+        # only parsed here and at startup, and the profile reload below
+        # re-persists the freshly read state (not the stale in-memory one).
+        try:
+            settings = self._settings_store.load()
+            if self._settings_store.last_error:
+                self._record(
+                    "warning",
+                    "app",
+                    "settings.toml invalide, réglages par défaut appliqués : "
+                    f"{self._settings_store.last_error}",
+                )
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Unable to re-read settings before refresh")
+            settings = self._settings_store.get()
         reloaded = self.reload_profile()
         try:
-            self.on_settings_changed(self._settings_store.get())
+            self.on_settings_changed(settings)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Unable to re-apply settings after refresh")
         self._record(

@@ -491,3 +491,33 @@ def test_missing_profile_falls_back_to_afirst(config):
     finally:
         ctx.controller.stop()
         ctx.database.close()
+
+
+def test_refresh_rereads_settings_toml(config):
+    """refresh() re-reads data/settings.toml: a hand edit (hotkey, cursor
+    multiplier) applies without a restart. The file is otherwise parsed only
+    at startup, and the profile reload re-persists the freshly read state."""
+    desktop = FakeDesktop()
+    pad = FakeGamepad(GamepadState())
+    ctx = make_context(config, pad, desktop)
+    ctx.controller.start()
+    try:
+        applied: list[str] = []
+
+        def record_settings(settings) -> None:
+            applied.append(settings.hotkeys.toggle_joy)
+
+        ctx.controller.on_settings_changed = record_settings
+        (config.data_dir / "settings.toml").write_text(
+            '[app]\nprofile = "afirst"\njoy_on_start = true\n\n'
+            '[hotkeys]\ntoggle_joy = "<ctrl>+<alt>+k"\n',
+            encoding="utf-8",
+        )
+        assert ctx.controller.refresh_app() is True
+        assert ctx.settings_store.get().hotkeys.toggle_joy == "<ctrl>+<alt>+k"
+        assert applied == ["<ctrl>+<alt>+k"]
+        # The persisted file keeps the hand edit after the profile reload.
+        assert "<ctrl>+<alt>+k" in (config.data_dir / "settings.toml").read_text(encoding="utf-8")
+    finally:
+        ctx.controller.stop()
+        ctx.database.close()

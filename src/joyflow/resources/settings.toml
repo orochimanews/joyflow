@@ -1,6 +1,6 @@
 # Joyflow application settings.
-# Edit by hand while Joyflow is stopped, then run the refresh() command
-# (or restart) to apply. The app rewrites it on a profile switch.
+# Edit by hand, then run the refresh() command (or restart) to apply.
+# The app rewrites it on a profile switch (edits and comments are lost then).
 
 [ui]
 theme = "dark"       # "dark" or "light"
