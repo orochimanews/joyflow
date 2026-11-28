@@ -23,35 +23,41 @@
 #             Si `hotkey` est présent, il gagne.
 #   new_row : true pour commencer une nouvelle rangée de touches avant
 #             celle-ci (comme dans macros.toml ; 10 touches par rangée).
-#
+
 # Si le fichier devient illisible, les raccourcis par défaut (ci-dessous)
 # reprennent et l'erreur est signalée dans le journal. Une entrée invalide
 # est ignorée sans bloquer les autres.
 
+
 [[keys]]
-label = "Tab"
+label = "⏯"
 new_row = true
-hotkey = "tab"
+commands = ['media(action="play_pause")']
 
 [[keys]]
-label = "Win"
-hotkey = "win"
+label = "Mute"
+commands = ['volume(action="mute")']
 
 [[keys]]
-label = "←"
-hotkey = "left"
+label = "Vol -"
+commands = ['volume(action="down")']
 
 [[keys]]
-label = "↑"
-hotkey = "up"
+label = "Vol +"
+commands = ['volume(action="up")']
 
 [[keys]]
-label = "↓"
-hotkey = "down"
+label = "Zoom 0"
+commands = ['key(keys="ctrl+0")']
 
 [[keys]]
-label = "→"
-hotkey = "right"
+label = "Zoom -"
+commands = ['key(keys="ctrl+-")']
+
+[[keys]]
+label = "Zoom +"
+commands = ['key(keys="ctrl+=")']
+
 
 [[keys]]
 label = "Begin"
@@ -61,11 +67,7 @@ hotkey = "home"
 label = "End"
 hotkey = "end"
 
-[[keys]]
-label = "Under"
-hotkey = "shift+enter"
-
-# ------
+# ---
 
 [[keys]]
 label = "Copy"
@@ -104,11 +106,23 @@ hotkey = "ctrl+f"
 label = "Save"
 hotkey = "ctrl+s"
 
+[[keys]]
+label = "Under"
+hotkey = "shift+enter"
+
 # ---
 
 [[keys]]
-label = "Folder"
+label = "Tab"
 new_row = true
+hotkey = "tab"
+
+[[keys]]
+label = "Win"
+hotkey = "win"
+
+[[keys]]
+label = "Folder"
 hotkey = "ctrl+shift+n"
 
 [[keys]]
@@ -121,6 +135,7 @@ label = "Console"
 # l'Explorateur au premier plan (shell="powershell" pour PowerShell).
 commands = ['open_console(shell="cmd")']
 
+
 # [[keys]]
 # label = "Cfolder"
 # mkdir nom
@@ -129,30 +144,6 @@ commands = ['open_console(shell="cmd")']
 #  'sleep(ms=1500)',
 #  'text(value="mkdir ")',
 # ]
-
-[[keys]]
-label = "Mute"
-commands = ['volume(action="mute")']
-
-[[keys]]
-label = "Vol -"
-commands = ['volume(action="down")']
-
-[[keys]]
-label = "Vol +"
-commands = ['volume(action="up")']
-
-[[keys]]
-label = "Zoom 0"
-commands = ['key(keys="ctrl+0")']
-
-[[keys]]
-label = "Zoom -"
-commands = ['key(keys="ctrl+-")']
-
-[[keys]]
-label = "Zoom +"
-commands = ['key(keys="ctrl+=")']
 
 # [[keys]]
 # label = "Ferm. mots"

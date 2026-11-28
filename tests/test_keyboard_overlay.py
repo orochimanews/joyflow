@@ -69,7 +69,7 @@ def test_unknown_layout_is_rejected():
 
 def test_default_keys_have_the_requested_hotkeys():
     keys = DEFAULT_KEYS
-    assert len(keys) == 30
+    assert len(keys) == 27
     labels = [label for label, _ in keys]
     actions = [action for _, action in keys]
     assert {"Copier", "Couper", "Coller", "Ligne", "Annuler"} <= set(labels)
@@ -79,13 +79,11 @@ def test_default_keys_have_the_requested_hotkeys():
     assert HOTKEY_PREFIX + "ctrl+z" in actions
     # Sélectionner la ligne entière : Début puis Maj+Fin.
     assert HOTKEY_PREFIX + "home,shift+end" in actions
-    # La rangée de flèches a déménagé dans keyboard.toml : simples touches
-    # utilitaires maintenant.
-    assert labels.count("←") == 1 and labels.count("→") == 1
-    assert HOTKEY_PREFIX + "left" in actions
-    assert HOTKEY_PREFIX + "up" in actions
-    assert HOTKEY_PREFIX + "down" in actions
-    assert HOTKEY_PREFIX + "right" in actions
+    # Échap et Suppr restent de simples touches utilitaires : les flèches
+    # ont quitté ce bloc pour la rangée spéciale (testée plus bas).
+    assert {"Échap", "Suppr"} <= set(labels)
+    assert HOTKEY_PREFIX + "esc" in actions
+    assert HOTKEY_PREFIX + "delete" in actions
 
 
 def test_default_keys_have_media_zoom_and_search_hotkeys():
@@ -114,14 +112,14 @@ def test_default_keys_have_a_select_all_key():
 
 
 def test_default_breaks_match_the_shipped_groups():
-    # Flèches et média/zoom commencent chacun sur une rangée (new_row).
-    assert DEFAULT_BREAKS == frozenset({10, 20})
+    # Fenêtres et média/zoom commencent chacun sur une rangée (new_row).
+    assert DEFAULT_BREAKS == frozenset({10, 17})
     assert utility_row_count(len(DEFAULT_KEYS), DEFAULT_BREAKS) == 3
 
 
 def test_utility_block_wraps_every_ten_keys():
-    # The 30 shipped defaults fill three rows (the breaks land on the
-    # natural wraps); a 31st key would start a fourth and an empty block
+    # The 27 shipped defaults fill three rows (the breaks land on the
+    # natural wraps); a 28th key would start a fourth and an empty block
     # collapses to no row at all.
     assert utility_row_count(len(DEFAULT_KEYS)) == 3
     assert utility_row_count(len(DEFAULT_KEYS) + 10) == 4
@@ -194,7 +192,7 @@ def test_extra_keys_grow_the_panel_below_the_specials():
     # downward, the special row stays where it is — and the row cap bounds
     # the growth (MAX_UTILITY_ROWS rows at most, the extra keys are dropped
     # by the loader).
-    assert utility_row_count(len(DEFAULT_KEYS) + 1) == 4
+    assert utility_row_count(len(DEFAULT_KEYS) + 1) == 3
     assert utility_row_count(len(DEFAULT_KEYS) + 10) == 4
     assert utility_row_count(len(DEFAULT_KEYS) + 100) == MAX_UTILITY_ROWS
     base_width, base_height = panel_size("azerty", 1.0, len(DEFAULT_KEYS))
@@ -242,19 +240,29 @@ def test_key_rect_tiles_the_grid_without_overlap():
 def test_special_row_sits_below_the_regular_rows():
     _, height = panel_size("azerty")
     specials = special_rects(panel_size("azerty")[0])
-    assert set(specials) == {"esc", "shift", "sym", "space", "backspace", "del", "enter"}
+    assert set(specials) == {
+        "shift", "sym", "space", "left", "right", "up", "down", "backspace", "enter",
+    }
     for name, (x0, y0, x1, y1) in specials.items():
         assert x1 > x0 and y1 > y0, name
         assert y0 >= key_rect(3, 0)[3], f"{name} overlaps the letter rows"
     last = key_rect(3, 9)
     assert specials["enter"][1] >= last[3]
-    # Échap est à gauche de Maj, Sym juste après (demande utilisateur).
-    assert specials["esc"][2] <= specials["shift"][0]
+    # Maj puis Sym à gauche (demande utilisateur), flèches gauche/droite/
+    # haut/bas juste après l'espace (demande utilisateur), retour et
+    # entrée ferment la rangée.
     assert specials["shift"][2] <= specials["sym"][0]
-    # Suppr juste avant Entrée (demande utilisateur).
-    assert specials["del"][2] <= specials["enter"][0]
+    for first, second in (
+        ("space", "left"),
+        ("left", "right"),
+        ("right", "up"),
+        ("up", "down"),
+        ("down", "backspace"),
+        ("backspace", "enter"),
+    ):
+        assert specials[first][2] <= specials[second][0]
     # The space bar fills what is left: wider than any fixed special key,
-    # but much narrower now that Sym and Suppr joined the row.
+    # but much narrower now that Sym and the arrows share the row.
     space_w = specials["space"][2] - specials["space"][0]
     enter_w = specials["enter"][2] - specials["enter"][0]
     assert space_w > enter_w
@@ -265,9 +273,12 @@ def test_special_row_sits_below_the_regular_rows():
 def test_special_hotkeys_go_through_the_hotkey_channel():
     from joyflow.ui.keyboard_overlay import _SPECIAL_HOTKEYS
 
-    # Échap et Suppr ne sont pas des caractères : passes combos.
-    assert _SPECIAL_HOTKEYS["esc"] == "hotkey:esc"
-    assert _SPECIAL_HOTKEYS["del"] == "hotkey:del"
+    # Les flèches ne sont pas des caractères : passes combos (ordre gauche,
+    # droite, haut, bas — demande utilisateur).
+    assert _SPECIAL_HOTKEYS["left"] == "hotkey:left"
+    assert _SPECIAL_HOTKEYS["right"] == "hotkey:right"
+    assert _SPECIAL_HOTKEYS["up"] == "hotkey:up"
+    assert _SPECIAL_HOTKEYS["down"] == "hotkey:down"
 
 
 # -- symbol layer (touche Sym) -----------------------------------------

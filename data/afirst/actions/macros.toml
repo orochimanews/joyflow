@@ -7,15 +7,9 @@
 # new_row  : true pour commencer une nouvelle ligne de blocs avant cette
 #            macro (le sélecteur place 10 blocs au maximum par ligne)
 
-
-[[macro]]
-name = "play_pause"
-label = "⏯"
-new_row = true
-commands = ['media(action="play_pause")']
-
 [[macro]]
 name = "List"
+new_row = true
 commands = ['key(keys="win+tab")']
 
 [[macro]]
@@ -33,6 +27,29 @@ commands = ['key(keys="win+v")']
 [[macro]]
 name = "Quit_prog"
 commands = ['key(keys="alt+f4")']
+
+# ---
+
+[[macro]]
+name = "New_chat"
+new_row = true
+commands = ['key(keys="ctrl+shift+o")']
+
+[[macro]]
+name = "Dictation"
+commands = ['key(keys="ctrl+shift+d")']
+
+[[macro]]
+name = "Antidict"
+commands = ['key(keys="ctrl+m")']
+
+[[macro]]
+name = "Fav"
+commands = ['key(keys="ctrl+shift+o")']
+
+[[macro]]
+name = "Screenshot"
+commands = ['key(keys="win+print_screen")']
 
 # ---
 
@@ -67,25 +84,6 @@ commands = ['open(target="https://localhost:5173")']
 # ---
 
 [[macro]]
-name = "New_chat"
-new_row = true
-commands = ['key(keys="ctrl+shift+o")']
-
-[[macro]]
-name = "Dictation"
-commands = ['key(keys="ctrl+shift+d")']
-
-[[macro]]
-name = "Antidict"
-commands = ['key(keys="ctrl+m")']
-
-[[macro]]
-name = "screenshot"
-commands = ['key(keys="win+print_screen")']
-
-# ---
-
-[[macro]]
 name = "Youtube"
 new_row = true
 commands = ['open(target="https://www.youtube.com")']
@@ -107,11 +105,11 @@ name = "Fal"
 commands = ['open(target="https://www.fal.ai")']
 
 [[macro]]
-name = "Opencode"
-commands = ['open(target="https://www.opencode.com")']
+name = "OpenC"
+commands = ['open(target="https://opencode.ai")']
 
 [[macro]]
-name = "Openrouter"
+name = "OpenR"
 commands = ['open(target="https://www.openrouter.com")']
 
 # ---

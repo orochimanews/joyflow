@@ -163,8 +163,8 @@
       raccourcis entièrement définie par `data/keyboard.toml` (fichier relu à
       chaque ouverture, jamais réécrit ; modèle actif dans
       `resources/keyboard.toml` : Copier/Couper/Coller, Sél. tout, Annuler,
-      Rétablir, Ligne, Tab, Début, Fin, flèches ← ↑ ↓ → (l'ancienne rangée
-      dédiée est supprimée), Échap, Alt+Tab, Alt+F4, Bureau, F5, Chercher,
+      Rétablir, Ligne, Tab, Début, Fin, Échap, Suppr, Alt+Tab, Alt+F4,
+      Bureau, F5, Chercher,
       ⏯/⏮/⏭, Muet, Vol +/−, Zoom +/−/100, Verrou — réordonnables,
       supprimables, ajout libre avec `hotkey`, `commands` (commandes du DSL
       exécutées sur l'exécuteur comme une macro — préfixe `command:`,
@@ -187,13 +187,15 @@
       placé au centre du panneau (`DesktopInput.move_absolute`, callback
       `center_cursor`, désactivable par `center_cursor = false`) pour démarrer
       la navigation manette du milieu ; rangée
-      spéciale sous les lettres : Échap à gauche de Maj, touche Sym juste
-      après (couche one-shot comme Maj : toutes les touches du haut
-      affichent alors un symbole — ² ³ € @ { } [ ] < > | \ ~ $ % ù £
-      « » …, `ui/keyboard_overlay.py::_SYM_ROWS`), Suppr juste avant Entrée
-      (`hotkey:del`) — l'espace, qui remplit le reste, est du coup bien plus
-      étroite ; le bloc de raccourcis personnalisés ferme le panneau tout
-      en bas. Lié à `r3` et au sélecteur
+      spéciale sous les lettres : Maj puis touche Sym (couche one-shot comme
+      Maj : toutes les touches du haut affichent alors un symbole —
+      ² ³ € @ { } [ ] < > | \ ~ $ % ù £ « » …,
+      `ui/keyboard_overlay.py::_SYM_ROWS`), puis flèches ← → ↑ ↓ juste
+      après l'espace (demande utilisateur ; plus d'Échap ni de Suppr sur
+      cette rangée, elles sont redevenues des touches du bloc
+      `data/keyboard.toml`) — l'espace, qui remplit le reste, est du coup
+      plus étroite ; le bloc de raccourcis personnalisés ferme le panneau
+      tout en bas. Lié à `r3` et au sélecteur
       (macro `clavier`) dans le profil fourni ; indisponible en `--headless`
       (avertissement, ne bloque jamais).
 - [x] Commande `open_root()` : lit l'adresse du navigateur au premier plan

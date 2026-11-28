@@ -10,11 +10,12 @@ Besides the letters, the shortcut block at the very bottom (Copier, Coller...)
 is fully defined by ``data/keyboard.toml`` (loaded by
 ``services/keyboard_keys.py``) and passed as ``utility_keys``; it wraps onto
 as many rows as needed, honors ``new_row`` breaks (like the macro picker)
-and may even be emptied — the arrows (←, ↑, ↓, →) are ordinary entries of
-that file now. The special row between the letters and the shortcuts holds
-Escape and Suppr (``hotkey:`` combos through the desktop backend) and the
-one-shot modifiers Maj and Sym — Sym turns every key above into a special
-character (² ³ € @ { } [ ] < > ...), like a second shift for symbols.
+and may even be emptied — Échap and Suppr stay ordinary entries of that
+file. The special row between the letters and the shortcuts holds the
+arrow keys (← → ↑ ↓, ``hotkey:`` combos through the desktop backend) and
+the one-shot modifiers Maj and Sym — Sym turns every key above into a
+special character (² ³ € @ { } [ ] < > ...), like a second shift for
+symbols.
 
 Unlike the macro picker the keyboard stays open until the user closes it
 (✕ corner) or hides it with another ``keyboard()`` command — pressing a key
@@ -55,9 +56,22 @@ _CLOSE_SIZE = 30  # the quit button is deliberately bigger than a key
 # Special row: fixed-width specials, the space bar fills what is left.
 # Sym replaced the Windows key: like Maj, it arms a one-shot layer that
 # turns every key above into a special character, so the space bar keeps a
-# modest share of the row.
-_SPECIAL_W = {"esc": 74, "shift": 88, "sym": 58, "backspace": 74, "del": 74, "enter": 96}
-_SPECIAL_ORDER = ("esc", "shift", "sym", "space", "backspace", "del", "enter")
+# modest share of the row. Échap and Suppr left the row (user request):
+# they are ordinary data/keyboard.toml entries now, and the arrows joined
+# it just after the space (left, right, up, down — user order).
+_SPECIAL_W = {
+    "shift": 88,
+    "sym": 58,
+    "left": 40,
+    "right": 40,
+    "up": 40,
+    "down": 40,
+    "backspace": 74,
+    "enter": 96,
+}
+_SPECIAL_ORDER = (
+    "shift", "sym", "space", "left", "right", "up", "down", "backspace", "enter",
+)
 
 _MIN_SCALE = 0.5
 _MAX_SCALE = 2.0
@@ -81,9 +95,14 @@ HOTKEY_PREFIX = "hotkey:"
 COMMAND_PREFIX = "command:"
 COMMAND_SEPARATOR = "\x1e"  # record separator: cannot appear in a TOML value
 
-# Escape and Suppr are not characters: they go through the hotkey channel
-# (pynput Key names resolved by the desktop backend).
-_SPECIAL_HOTKEYS = {"esc": HOTKEY_PREFIX + "esc", "del": HOTKEY_PREFIX + "del"}
+# Arrows are not characters: they go through the hotkey channel (pynput
+# Key names resolved by the desktop backend).
+_SPECIAL_HOTKEYS = {
+    "left": HOTKEY_PREFIX + "left",
+    "right": HOTKEY_PREFIX + "right",
+    "up": HOTKEY_PREFIX + "up",
+    "down": HOTKEY_PREFIX + "down",
+}
 
 # Symbol layer, armed one-shot by the Sym key (like Maj): every key above
 # the special row then shows and types the character stored here, giving
@@ -259,7 +278,8 @@ def key_rect(row: int, col: int, scale: float = 1.0) -> tuple[int, int, int, int
 def special_rects(
     width: int, scale: float = 1.0, utility_count: int = 0
 ) -> dict[str, tuple[int, int, int, int]]:
-    """Rectangles of the bottom row: esc, shift, win, space (fills), backspace, del, enter."""
+    """Rectangles of the bottom row: shift, sym, space (fills), the arrows
+    (left, right, up, down), backspace, enter."""
     s = clamp_scale(scale)
     y0 = _TITLE_H * s + 4 * (_KEY_H * s + _GAP * s)  # row 4, below the letters
     inner = width - 2 * _PAD * s
@@ -670,11 +690,13 @@ class KeyboardPanel:
             tags=(tag,),
         )
         labels = {
-            "esc": "Échap",
             "shift": "⇧",
             "sym": "@",
+            "left": "←",
+            "right": "→",
+            "up": "↑",
+            "down": "↓",
             "backspace": "⌫",
-            "del": "Suppr",
             "enter": "↵",
         }
         label = labels.get(name, "")

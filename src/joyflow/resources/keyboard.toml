@@ -70,28 +70,16 @@ hotkey = "home"
 label = "Fin"
 hotkey = "end"
 
-# -- Flèches et fenêtres -------------------------------------------------
-
-[[keys]]
-label = "←"
-hotkey = "left"
-new_row = true
-
-[[keys]]
-label = "↑"
-hotkey = "up"
-
-[[keys]]
-label = "↓"
-hotkey = "down"
-
-[[keys]]
-label = "→"
-hotkey = "right"
+# -- Fenêtres ------------------------------------------------------------
 
 [[keys]]
 label = "Échap"
 hotkey = "esc"
+new_row = true
+
+[[keys]]
+label = "Suppr"
+hotkey = "delete"
 
 [[keys]]
 label = "Alt+Tab"

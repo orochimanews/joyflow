@@ -1,6 +1,6 @@
 """Utility keys of the virtual keyboard, loaded from ``data/keyboard.toml``.
 
-Every shortcut of the panel (Copier, Coller, ←, ⏯, Zoom +...) lives in this
+Every shortcut of the panel (Copier, Coller, Échap, ⏯, Zoom +...) lives in this
 user-owned file: the app only reads it (never rewrites it), so hand edits
 keep their comments. Each ``[[keys]]`` entry is one key, shown in file order
 at the bottom of the panel:
@@ -67,12 +67,9 @@ DEFAULT_KEYS: tuple[tuple[str, str], ...] = (
     ("Tab", HOTKEY_PREFIX + "tab"),
     ("Début", HOTKEY_PREFIX + "home"),
     ("Fin", HOTKEY_PREFIX + "end"),
-    # Flèches et fenêtres.
-    ("←", HOTKEY_PREFIX + "left"),
-    ("↑", HOTKEY_PREFIX + "up"),
-    ("↓", HOTKEY_PREFIX + "down"),
-    ("→", HOTKEY_PREFIX + "right"),
+    # Fenêtres (les flèches sont sur la rangée spéciale du panneau).
     ("Échap", HOTKEY_PREFIX + "esc"),
+    ("Suppr", HOTKEY_PREFIX + "delete"),
     ("Alt+Tab", HOTKEY_PREFIX + "alt+tab"),
     ("Alt+F4", HOTKEY_PREFIX + "alt+f4"),
     ("Bureau", HOTKEY_PREFIX + "win+d"),
@@ -93,7 +90,7 @@ DEFAULT_KEYS: tuple[tuple[str, str], ...] = (
 
 # Indices in DEFAULT_KEYS that start a new shortcut row (keep in sync with
 # the [[keys]] blocks marked ``new_row = true`` in resources/keyboard.toml).
-DEFAULT_BREAKS: frozenset[int] = frozenset({10, 20})
+DEFAULT_BREAKS: frozenset[int] = frozenset({10, 17})
 
 
 @dataclass(frozen=True)
