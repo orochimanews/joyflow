@@ -226,6 +226,19 @@ Tape un texte dans la fenêtre active.
 
 Exemple : `text(value="Bonjour")`
 
+### `erase_word`
+
+Efface le **dernier mot** avant le curseur, comme `Ctrl+Retour arrière` sous
+Windows. La commande passe par le raccourci clavier de la fenêtre active : les
+applications qui gèrent autrement la suppression de mot gardent leur propre
+comportement.
+
+| Paramètre | Type | Défaut | Description |
+|---|---|---|---|
+| `count` | entier 1..20 | `1` | Nombre de mots à effacer |
+
+Exemples : `erase_word()`, `erase_word(count=3)`
+
 ### `write`
 
 Écrit un élément d'une **liste cyclique** : le premier appui écrit le premier
@@ -651,11 +664,12 @@ Corbeille), la chaîne est interrompue et l'erreur est journalisée.
 
 ### `open_root`
 
-Ouvre la **racine du site** actuellement affiché par le navigateur au premier
-plan : l'adresse lue dans la barre d'adresse est ramenée à
-`scheme://domaine/` puis ouverte dans le navigateur par défaut. Par exemple,
-sur `https://www.youtube.com/watch?v=x`, la commande ouvre
-`https://www.youtube.com/`. Fonctionne avec Chrome, Edge et Firefox.
+Affiche la **racine du site** dans l'onglet courant du navigateur au premier
+plan : l'adresse lue dans la barre d'adresse est ramenée à `scheme://domaine/`
+puis l'onglet affiché y navigue (`Ctrl+L`, saisie de l'adresse, `Entrée`) —
+aucun nouvel onglet n'est ouvert. Par exemple, sur
+`https://www.youtube.com/watch?v=x`, l'onglet courant affiche
+`https://www.youtube.com/`. Fonctionne avec Chrome, Brave, Edge et Firefox.
 
 En cas d'erreur (aucun navigateur au premier plan, adresse illisible), la
 chaîne est interrompue et l'erreur est journalisée.

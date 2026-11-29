@@ -17,12 +17,21 @@ name = "Desk"
 commands = ['key(keys="win+d")']
 
 [[macro]]
+# ⏯
+name = "Play"
+commands = ['media(action="play_pause")']
+
+[[macro]]
+name = "Mute"
+commands = ['volume(action="mute")']
+
+[[macro]]
 name = "Refresh"
 commands = ['key(keys="f5")']
 
 [[macro]]
-name = "Clipboard"
-commands = ['key(keys="win+v")']
+name = "Root"
+commands = ["open_root()"]
 
 [[macro]]
 name = "Quit_prog"
@@ -46,6 +55,10 @@ commands = ['key(keys="ctrl+m")']
 [[macro]]
 name = "Fav"
 commands = ['key(keys="ctrl+shift+o")']
+
+[[macro]]
+name = "Clip"
+commands = ['key(keys="win+v")']
 
 [[macro]]
 name = "Screenshot"

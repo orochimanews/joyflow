@@ -271,6 +271,22 @@ COMMANDS: dict[str, CommandSpec] = {
         example='text(value="Bonjour")',
         params=(_p("value", "str", "Texte à taper.", required=True),),
     ),
+    "erase_word": CommandSpec(
+        name="erase_word",
+        summary="Efface le dernier mot avec Ctrl+Retour arrière.",
+        category="keyboard",
+        example="erase_word(count=1)",
+        params=(
+            _p(
+                "count",
+                "int",
+                "Nombre de mots à effacer.",
+                1,
+                minimum=1,
+                maximum=20,
+            ),
+        ),
+    ),
     "write": CommandSpec(
         name="write",
         summary=(
@@ -383,7 +399,7 @@ COMMANDS: dict[str, CommandSpec] = {
     ),
     "open_root": CommandSpec(
         name="open_root",
-        summary="Ouvre la racine du site affiché par le navigateur au premier plan.",
+        summary="Affiche la racine du site dans l'onglet courant du navigateur au premier plan.",
         category="system",
         example="open_root()",
     ),

@@ -91,3 +91,16 @@ faciles. Les stats servent le tableau de bord.
 
 **Conséquences** : pas de migrations versionnées ; purge manuelle à prévoir si
 le journal devient gros.
+
+## ADR-009 — Journal en mémoire, SQLite supprimé
+
+**Décision** : remplacer SQLModel/SQLite par `EventJournal` (`services/journal.py`)
+: deque borné + compteurs, trace texte optionnelle via `JOYFLOW_JOURNAL_FILE`.
+
+**Pourquoi** : la fenêtre ne lisait jamais le journal ni les stats, la
+persistance ne servait qu'aux tests, et SQLModel/SQLAlchemy coûtaient une
+dépendance lourde pour deux tables. Les tests assertent désormais sur l'API
+mémoire (`recent_events`, `top_actions`), sans fichier ni disque.
+
+**Conséquences** : historique perdu à l'arrêt (par conception) ; plus de
+migrations ni de purge ; `joyflow.db` devient inutile et peut être supprimé.

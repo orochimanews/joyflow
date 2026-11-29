@@ -41,7 +41,6 @@ def test_real_controller_pipeline(config):
         pad.feed(GamepadState())
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_guide_toggles_joy_and_blocks_clicks(config):
@@ -65,7 +64,6 @@ def test_guide_toggles_joy_and_blocks_clicks(config):
         assert wait_for(lambda: desktop.clicks == [("left", 1)])
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_profile_activation_swaps_bindings(config):
@@ -97,7 +95,6 @@ def test_profile_activation_swaps_bindings(config):
         assert wait_for(lambda: desktop.clicks == [("left", 1)])
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_stats_and_events_are_recorded(config):
@@ -108,13 +105,12 @@ def test_stats_and_events_are_recorded(config):
     try:
         pad.feed(GamepadState(buttons=frozenset({"a"})))
         assert wait_for(lambda: desktop.clicks)
-        assert wait_for(lambda: ctx.database.top_actions())
-        events = ctx.database.recent_events(limit=20)
+        assert wait_for(lambda: ctx.journal.top_actions())
+        events = ctx.journal.recent_events(limit=20)
         assert any("Démarrage" in event["message"] for event in events)
-        assert wait_for(lambda: any(stat["name"] == "click_left" for stat in ctx.database.top_actions()))
+        assert wait_for(lambda: any(stat["name"] == "click_left" for stat in ctx.journal.top_actions()))
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_macro_picker_warns_without_window(config):
@@ -130,11 +126,10 @@ def test_macro_picker_warns_without_window(config):
         assert ctx.controller.show_macro_picker() is False
         assert desktop.moves_absolute == []
         assert ctx.controller.macro_picker.is_open is False
-        events = ctx.database.recent_events(limit=50)
+        events = ctx.journal.recent_events(limit=50)
         assert any("Sélecteur de macros indisponible" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 @dataclass
@@ -180,11 +175,10 @@ def test_show_macro_picker_second_press_closes_panel(config):
         assert ctx.controller.show_macro_picker() is True
         assert picker.is_open is True
         assert len(panels) == 2
-        events = ctx.database.recent_events(limit=50)
+        events = ctx.journal.recent_events(limit=50)
         assert any("Sélecteur de macros annulé" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 @dataclass
@@ -211,13 +205,12 @@ def test_keyboard_without_window_warns_and_never_blocks(config):
         # unavailability is logged, but the command never fails the chain.
         assert ctx.controller.show_keyboard("toggle") is False
         assert ctx.controller.keyboard_overlay.is_open is False
-        events = ctx.database.recent_events(limit=50)
+        events = ctx.journal.recent_events(limit=50)
         assert any("Clavier virtuel indisponible" in event["message"] for event in events)
         # Hiding while nothing is open is still a success.
         assert ctx.controller.show_keyboard("off") is True
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_window_without_loop_warns_and_off_always_wins(config):
@@ -231,7 +224,7 @@ def test_window_without_loop_warns_and_off_always_wins(config):
         # unavailability is logged, but the command never fails the chain.
         assert ctx.controller.show_window("toggle") is False
         assert ctx.controller.show_window("on") is False
-        events = ctx.database.recent_events(limit=50)
+        events = ctx.journal.recent_events(limit=50)
         assert any("Fenêtre de contrôle indisponible" in event["message"] for event in events)
         assert control.visible is None
         # Hiding without a window succeeds silently, like the keyboard off.
@@ -239,7 +232,6 @@ def test_window_without_loop_warns_and_off_always_wins(config):
         assert control.visible is None
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_window_requests_queue_and_toggle_on_state():
@@ -306,11 +298,10 @@ def test_keyboard_toggle_opens_types_and_closes(config):
         # ✕ corner on the panel: the session is dropped and journaled.
         panels[1].request.on_close()
         assert keyboard.is_open is False
-        events = ctx.database.recent_events(limit=60)
+        events = ctx.journal.recent_events(limit=60)
         assert any("Clavier virtuel masqué" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 @dataclass
@@ -373,11 +364,10 @@ def test_words_panel_opens_copies_and_persists(config, monkeypatch):
         assert ctx.controller.show_words("toggle") is True
         assert words.is_open is False
         assert panels[0].closed is True
-        events = ctx.database.recent_events(limit=60)
+        events = ctx.journal.recent_events(limit=60)
         assert any("Panneau de mots masqué" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_words_disabled_in_settings_refuses_and_warns(config):
@@ -388,13 +378,12 @@ def test_words_disabled_in_settings_refuses_and_warns(config):
     ctx.controller.start()
     try:
         assert ctx.controller.show_words("toggle") is False
-        events = ctx.database.recent_events(limit=50)
+        events = ctx.journal.recent_events(limit=50)
         assert any("désactivé" in event["message"] for event in events)
         # Hiding while nothing is open is still a success.
         assert ctx.controller.show_words("off") is True
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_words_empty_file_refuses_and_warns(config):
@@ -405,11 +394,10 @@ def test_words_empty_file_refuses_and_warns(config):
     ctx.controller.start()
     try:
         assert ctx.controller.show_words("toggle") is False
-        events = ctx.database.recent_events(limit=50)
+        events = ctx.journal.recent_events(limit=50)
         assert any("Aucun mot" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_keyboard_command_keys_run_the_dsl(config):
@@ -435,7 +423,7 @@ def test_keyboard_command_keys_run_the_dsl(config):
         assert wait_for(lambda: desktop.scrolls == [3])
         assert wait_for(lambda: any(
             stat["name"] == "keyboard:scroll_steps(amount=3)"
-            for stat in ctx.database.top_actions()
+            for stat in ctx.journal.top_actions()
         ))
         # Several commands run in order (chain of the DSL).
         panels[0].request.on_char(
@@ -449,11 +437,10 @@ def test_keyboard_command_keys_run_the_dsl(config):
         panels[0].request.on_char("command:nope()")
         time.sleep(0.15)
         assert len(desktop.texts) == before
-        events = ctx.database.recent_events(limit=60)
+        events = ctx.journal.recent_events(limit=60)
         assert any("commande invalide" in event["message"] for event in events)
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_run_macro_executes_stored_chain(config):
@@ -465,12 +452,11 @@ def test_run_macro_executes_stored_chain(config):
         assert ctx.controller.run_macro("capture") is True
         assert wait_for(lambda: desktop.hotkeys == ["win+shift+s"])
         assert wait_for(lambda: any(
-            stat["name"] == "macro:capture" for stat in ctx.database.top_actions()
+            stat["name"] == "macro:capture" for stat in ctx.journal.top_actions()
         ))
         assert ctx.controller.run_macro("nope") is False
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_missing_profile_falls_back_to_afirst(config):
@@ -490,7 +476,6 @@ def test_missing_profile_falls_back_to_afirst(config):
         assert ctx.controller.status()["profile"] == "afirst"
     finally:
         ctx.controller.stop()
-        ctx.database.close()
 
 
 def test_refresh_rereads_settings_toml(config):
@@ -520,4 +505,3 @@ def test_refresh_rereads_settings_toml(config):
         assert "<ctrl>+<alt>+k" in (config.data_dir / "settings.toml").read_text(encoding="utf-8")
     finally:
         ctx.controller.stop()
-        ctx.database.close()

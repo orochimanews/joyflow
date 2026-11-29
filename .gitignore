@@ -13,8 +13,6 @@ dist/
 /Joyflow.exe
 
 # Runtime data (user content is kept, generated files are ignored)
-data/joyflow.db
-data/joyflow.db-*
 data/logs/
 
 # Local environment secrets

@@ -305,6 +305,8 @@ class RoutineExecutor:
             self._desktop.hotkey(call.get("keys", ""))
         elif name == "text":
             self._desktop.type_text(call.get("value", ""))
+        elif name == "erase_word":
+            self._erase_words(int(call.get("count", 1)))
         elif name == "write":
             self._write_cycle(action_name, call)
         elif name == "sleep":
@@ -488,6 +490,11 @@ class RoutineExecutor:
             self._write_armed = _WriteCycle(
                 action=action_name, items=items, index=index, typed=typed
             )
+
+    def _erase_words(self, count: int) -> None:
+        """Erase the previous words with Ctrl+Backspace (Windows semantics)."""
+        for _ in range(max(1, count)):
+            self._desktop.hotkey("ctrl+backspace")
 
     def _erase_text(self, count: int) -> None:
         """Erase the typed write-cycle item with backspaces."""

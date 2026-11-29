@@ -38,10 +38,10 @@ from joyflow.ui.keyboard_overlay import (
 # -- layout data -------------------------------------------------------
 
 
-def test_every_layout_has_four_rows_of_ten_keys():
+def test_every_layout_has_three_rows_of_ten_keys():
     for layout in KEYBOARD_LAYOUTS:
         rows = keyboard_rows(layout)
-        assert len(rows) == 4
+        assert len(rows) == 3
         for row in rows:
             assert len(row) == 10
             for unshifted, shifted in row:
@@ -50,11 +50,12 @@ def test_every_layout_has_four_rows_of_ten_keys():
 
 def test_layout_letter_rows_match_the_requested_disposition():
     azerty = [row[0][0] for row in keyboard_rows("azerty")]
-    assert azerty == ["1", "a", "q", "w"]
+    assert azerty == ["a", "q", "w"]
     qwerty = [row[0][0] for row in keyboard_rows("qwerty")]
-    assert qwerty == ["1", "q", "a", "z"]
-    # French accents are reachable through Shift on the digit row (AZERTY).
-    assert ("2", "é") in keyboard_rows("azerty")[0]
+    assert qwerty == ["q", "a", "z"]
+    # La rangée de chiffres a disparu : les accents é è ç à de l'ancienne
+    # rangée Maj+chiffre (AZERTY) sont passés dans la couche Sym.
+    assert set(sym_rows("azerty")[1]) >= {"é", "è", "ç", "à"}
 
 
 def test_unknown_layout_is_rejected():
@@ -218,7 +219,7 @@ def test_clamp_scale_bounds_and_fallbacks():
 def test_panel_size_is_big_and_grows_with_scale():
     width, height = panel_size("azerty", 1.0)
     # "Grand normalement pour pouvoir appuyer sur les touches".
-    assert width >= 600 and height >= 260
+    assert width >= 600 and height >= 240
     half = panel_size("azerty", 0.5)
     double = panel_size("azerty", 2.0)
     assert half[0] < width < double[0]
@@ -228,7 +229,7 @@ def test_panel_size_is_big_and_grows_with_scale():
 
 
 def test_key_rect_tiles_the_grid_without_overlap():
-    rects = [key_rect(row, col) for row in range(4) for col in range(10)]
+    rects = [key_rect(row, col) for row in range(3) for col in range(10)]
     for i, (x0, y0, x1, y1) in enumerate(rects):
         assert x1 > x0 and y1 > y0
         for j, (a0, b0, a1, b1) in enumerate(rects):
@@ -245,8 +246,8 @@ def test_special_row_sits_below_the_regular_rows():
     }
     for name, (x0, y0, x1, y1) in specials.items():
         assert x1 > x0 and y1 > y0, name
-        assert y0 >= key_rect(3, 0)[3], f"{name} overlaps the letter rows"
-    last = key_rect(3, 9)
+        assert y0 >= key_rect(2, 0)[3], f"{name} overlaps the letter rows"
+    last = key_rect(2, 9)
     assert specials["enter"][1] >= last[3]
     # Maj puis Sym à gauche (demande utilisateur), flèches gauche/droite/
     # haut/bas juste après l'espace (demande utilisateur), retour et
@@ -284,14 +285,21 @@ def test_special_hotkeys_go_through_the_hotkey_channel():
 # -- symbol layer (touche Sym) -----------------------------------------
 
 
-def test_every_layout_has_a_symbol_layer_of_ten_by_four():
+def test_every_layout_has_a_symbol_layer_of_ten_by_three():
     for layout in KEYBOARD_LAYOUTS:
         rows = sym_rows(layout)
-        assert len(rows) == 4
+        assert len(rows) == 3
         for row in rows:
             assert len(row) == 10
             for char in row:
                 assert isinstance(char, str) and len(char) == 1
+
+
+def test_symbol_layer_first_row_has_the_digits():
+    # La rangée de chiffres du panneau a disparu (demande utilisateur) :
+    # les nombres remontent sur a b c d... quand la touche Sym est armée.
+    for layout in KEYBOARD_LAYOUTS:
+        assert sym_rows(layout)[0] == tuple("1234567890")
 
 
 def test_symbol_layer_has_no_duplicate_within_a_layout():
@@ -303,21 +311,22 @@ def test_symbol_layer_has_no_duplicate_within_a_layout():
 def test_symbol_layer_shows_the_requested_missing_glyphs():
     azerty = [char for row in sym_rows("azerty") for char in row]
     # < > @ { } etc. doivent être accessibles.
-    assert {"<", ">", "@", "{", "}", "[", "]", "|", "\\"} <= set(azerty)
+    assert {"<", ">", "@", "{", "}"} <= set(azerty)
 
 
 def test_key_label_applies_the_armed_layer():
-    # Base : la touche (0, 0) tape « 1 » ; Maj : « & » ; Sym : « ² ».
-    assert key_label("azerty", 0, 0) == "1"
-    assert key_label("azerty", 0, 0, shift=True) == "&"
-    assert key_label("azerty", 0, 0, sym=True) == "²"
+    # Base : la touche (0, 0) tape « a » ; Maj : « A » ; Sym : « 1 ».
+    assert key_label("azerty", 0, 0) == "a"
+    assert key_label("azerty", 0, 0, shift=True) == "A"
+    assert key_label("azerty", 0, 0, sym=True) == "1"
     # La couche Sym gagne (les deux ne s'arment jamais ensemble).
-    assert key_label("azerty", 0, 0, shift=True, sym=True) == "²"
-    # w et x passent à < et > en couche Sym.
-    assert key_label("azerty", 3, 0, sym=True) == "<"
-    assert key_label("azerty", 3, 1, sym=True) == ">"
-    # Les lettres du milieu aussi : a → ~.
-    assert key_label("azerty", 1, 0, sym=True) == "~"
+    assert key_label("azerty", 0, 0, shift=True, sym=True) == "1"
+    # w et x passent à < et > en couche Sym (rangée du bas).
+    assert key_label("azerty", 2, 4, sym=True) == "<"
+    assert key_label("azerty", 2, 5, sym=True) == ">"
+    # Les lettres du milieu aussi : e → é, t → 4.
+    assert key_label("azerty", 0, 1, sym=True) == "2"
+    assert key_label("azerty", 0, 4, sym=True) == "5"
 
 
 class _Click:
@@ -352,14 +361,14 @@ def test_sym_key_arms_the_layer_one_shot_like_shift():
     x0, y0, x1, y1 = special_rects(width)["sym"]
     click((x0 + x1) / 2, (y0 + y1) / 2)
     assert panel._sym is True and panel._shift is False  # noqa: SLF001
-    # La touche « 4 » tape alors « @ », puis la couche se désarme.
+    # La touche « r » tape alors le chiffre « 4 », puis la couche se désarme.
     x0, y0, x1, y1 = key_rect(0, 3)
     click((x0 + x1) / 2, (y0 + y1) / 2)
-    assert typed[-1] == "@"
-    assert panel._sym is False  # noqa: SLF001
-    # Sans Sym, la même touche retape « 4 ».
-    click((x0 + x1) / 2, (y0 + y1) / 2)
     assert typed[-1] == "4"
+    assert panel._sym is False  # noqa: SLF001
+    # Sans Sym, la même touche retape « r ».
+    click((x0 + x1) / 2, (y0 + y1) / 2)
+    assert typed[-1] == "r"
 
 
 def test_shift_and_sym_layers_are_exclusive():
@@ -380,7 +389,7 @@ def test_shift_and_sym_layers_are_exclusive():
 
 def test_hit_target_round_trip():
     for layout in KEYBOARD_LAYOUTS:
-        for row in range(4):
+        for row in range(3):
             for col in range(10):
                 x0, y0, x1, y1 = key_rect(row, col)
                 assert hit_target((x0 + x1) / 2, (y0 + y1) / 2, layout) == ("key", row, col)

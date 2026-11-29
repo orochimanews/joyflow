@@ -55,7 +55,6 @@ def _shutdown(context) -> None:  # noqa: ANN001
         )
         for future in futures:
             future.result()
-    _step("database", context.database.close)
     LOGGER.info("Joyflow stopped")
 
 

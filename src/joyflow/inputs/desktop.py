@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -89,6 +90,24 @@ class DesktopInput(Protocol):
     def open_root_url(self) -> None: ...
 
     def open_console(self, shell: str) -> None: ...
+
+
+_URL_LIKE_RE = re.compile(
+    r"^(?:[a-z][a-z0-9+.\-]{1,31}://\S+"
+    r"|(?:localhost(?::\d+)?|(?:[a-z0-9-]+\.)+[a-z0-9]+(?::\d+)?)(?:/\S*)?)$",
+    re.IGNORECASE,
+)
+
+
+def looks_like_url(text: str) -> bool:
+    """Whether ``text`` looks like a web URL, with or without its scheme.
+
+    Browser address bars do not always expose the scheme: Chrome and Brave
+    report ``localhost:3000/app`` or ``www.example.com/page``. Those must be
+    accepted here; :func:`root_url` adds the missing scheme afterwards.
+    Garbage coming from page inputs (single words, prose) is rejected.
+    """
+    return bool(_URL_LIKE_RE.match(text.strip()))
 
 
 def root_url(url: str) -> str:
@@ -226,21 +245,32 @@ class PynputDesktop:
             subprocess.Popen([target])  # noqa: S603
 
     def open_root_url(self) -> None:
-        """Open the site root of the URL shown by the foreground browser."""
+        """Navigate the current tab of the foreground browser to its site root.
+
+        The URL is read without disturbing the browser when possible (UI
+        Automation first, keyboard copy as fallback), then the shown tab is
+        navigated to the root: Ctrl+L selects the address bar, the typed
+        root replaces the selection and Enter starts the navigation. No new
+        tab is opened.
+        """
         root = root_url(self._foreground_url())
-        LOGGER.info("Opening site root: %s", root)
-        if sys.platform == "win32":
-            os.startfile(root)  # type: ignore[attr-defined]  # noqa: S606
-        else:
-            webbrowser.open(root)
+        LOGGER.info("Navigating current tab to site root: %s", root)
+        self.hotkey("ctrl+l")
+        time.sleep(0.2)
+        self.type_text(root)
+        time.sleep(0.1)
+        self.media_key("enter")
 
     def _foreground_url(self) -> str:
         """URL shown in the address bar of the foreground browser window.
 
         Read through UI Automation (Windows PowerShell): the browser exposes
-        its address bar as an edit control whose value is the full URL. The
-        first edit whose value looks like a URL wins, but an edit named like
-        an address bar (any language) is preferred over a random page input.
+        its address bar as an edit control whose value is the full URL. Every
+        non-empty edit value is reported, edits named like an address bar
+        (any language) first; the Python side keeps the first value that
+        looks like a URL. Some Chromium browsers hide the omnibox from UI
+        Automation (empty value or no edit control), so
+        ``_copied_foreground_url`` takes over as a fallback.
         """
         if sys.platform != "win32":  # pragma: no cover - Windows-only feature
             raise ValueError("browser URL lookup requires Windows")
@@ -263,7 +293,7 @@ class PynputDesktop:
             "    try {"
             "      $p = $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern);"
             "      $v = [string]$p.Current.Value;"
-            "      if ($v -match '^[a-zA-Z][a-zA-Z0-9+.\\-]{1,31}://\\S+$') { Write-Output $v }"
+            "      if ($v.Trim()) { Write-Output $v }"
             "    } catch {}"
             "  }"
             "}"
@@ -278,7 +308,67 @@ class PynputDesktop:
         )
         for line in result.stdout.splitlines():
             url = line.strip()
-            if url:
+            if looks_like_url(url):
+                return url
+        return self._copied_foreground_url(foreground)
+
+    def _copied_foreground_url(self, foreground: int) -> str:
+        """URL of the foreground browser obtained by copying the address bar.
+
+        Chromium hides its omnibox from UI Automation when its accessibility
+        is only partially enabled: the edit control is missing or its value
+        is empty. Ctrl+L selects the address bar and Ctrl+C copies the full
+        URL in every browser; Escape gives the focus back to the page. Only
+        runs when the foreground window belongs to a known browser (Ctrl+L
+        means something else in other apps, e.g. VS Code) and the previous
+        text clipboard content is restored afterwards.
+        """
+        csharp = (
+            "using System; using System.Runtime.InteropServices;"
+            "public static class Win32Native {"
+            '[DllImport("user32.dll")]'
+            "public static extern uint GetWindowThreadProcessId("
+            "IntPtr hWnd, out uint processId);"
+            '[DllImport("user32.dll")]'
+            "public static extern IntPtr GetForegroundWindow(); }"
+        )
+        script = (
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"
+            "Add-Type -AssemblyName System.Windows.Forms;"
+            f"Add-Type -TypeDefinition '{csharp}';"
+            f"$fg = [IntPtr]{foreground};"
+            "$procId = [uint32]0;"
+            "[void][Win32Native]::GetWindowThreadProcessId($fg, [ref]$procId);"
+            "$proc = Get-Process -Id $procId -ErrorAction SilentlyContinue;"
+            "if (-not ($proc -and ($proc.Name -match 'chrome|msedge|brave|firefox|opera|vivaldi'))) { exit }"
+            # Keys go to whatever is focused: give up if the user switched
+            # windows while the URL was being read.
+            "if ([Win32Native]::GetForegroundWindow() -ne $fg) { exit }"
+            "$old = $null; try { $old = Get-Clipboard -Raw -ErrorAction Stop } catch {}"
+            "[System.Windows.Forms.SendKeys]::SendWait('^l');"
+            "Start-Sleep -Milliseconds 250;"
+            "[System.Windows.Forms.SendKeys]::SendWait('^c');"
+            "Start-Sleep -Milliseconds 250;"
+            "[System.Windows.Forms.SendKeys]::SendWait('{ESC}');"
+            "Start-Sleep -Milliseconds 150;"
+            "$new = $null; try { $new = Get-Clipboard -Raw -ErrorAction Stop } catch {}"
+            # Restore the previous clipboard text when there was one; a
+            # non-text clipboard (image, files) cannot be saved this way and
+            # is left untouched rather than wiped.
+            "if ($old) { Set-Clipboard -Value $old }"
+            "if ($new) { Write-Output $new }"
+        )
+        result = subprocess.run(  # noqa: S603
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        for line in result.stdout.splitlines():
+            url = line.strip()
+            if looks_like_url(url):
                 return url
         raise ValueError(
             "Aucune adresse de site trouvée dans la fenêtre au premier plan."
@@ -405,7 +495,12 @@ class FakeDesktop:
         self.consoles.append(shell)
 
     def open_root_url(self) -> None:
-        self.opened_roots.append(root_url(self.foreground_url))
+        root = root_url(self.foreground_url)
+        self.opened_roots.append(root)
+        # Mirror the keyboard navigation the real backend performs.
+        self.hotkey("ctrl+l")
+        self.type_text(root)
+        self.media_key("enter")
 
     @property
     def cursor(self) -> tuple[int, int]:

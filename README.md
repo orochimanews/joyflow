@@ -16,7 +16,7 @@ Petite fenêtre de contrôle native (CustomTkinter), sans serveur web.
   (commande `refresh()`).
 - Mapping manette générique (index bruts SDL2).
 - Carré de mode en overlay, sélecteur de macros, clavier virtuel cliquable.
-- Journal et statistiques dans SQLite.
+- Journal et statistiques d'usage en mémoire (trace texte optionnelle).
 
 ## Prérequis
 
@@ -76,7 +76,6 @@ au raccourci global), ou redémarre. Le profil actif se change via la commande
 data/
   settings.toml        # préférences de l'application
   joyflow.lock         # verrou mono-instance
-  joyflow.db           # journal + statistiques (SQLite, ignoré par git)
   logs/joyflow.log     # logs rotatifs
   afirst/
     profile.toml       # modes du profil
@@ -178,7 +177,7 @@ Détails : [docs/deployment.md](docs/deployment.md).
 | Mauvais bouton | Relève l'index brut (`scripts/gamepad_probe.py`) et corrige `gamepad.toml` |
 | Gâchettes inversées | Ajuste `triggers.raw_min` (`-1.0` ou `0.0`) |
 | Raccourci global inactif | Conflit avec un autre logiciel ; change `[hotkeys]` dans `settings.toml` |
-| Comportement inattendu | `data/joyflow.db` et `data/logs/joyflow.log` |
+| Comportement inattendu | `data/logs/joyflow.log`, journal via `JOYFLOW_JOURNAL_FILE` |
 
 ## Licence
 

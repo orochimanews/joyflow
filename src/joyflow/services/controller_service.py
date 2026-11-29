@@ -22,9 +22,9 @@ from joyflow.inputs.desktop import DesktopInput, PynputDesktop
 from joyflow.inputs.gamepad import GamepadReader, PyGameGamepad
 from joyflow.inputs.unavailable import UnavailableDesktop
 from joyflow.services.app_exit import AppExitManager
-from joyflow.services.database import Database
 from joyflow.services.executor import RoutineExecutor
 from joyflow.services.hotkeys import GlobalHotkeyManager
+from joyflow.services.journal import EventJournal
 from joyflow.services.keyboard import KeyboardOptions, KeyboardOverlay
 from joyflow.services.keyboard_keys import load_keys
 from joyflow.services.overlay import MacroPicker
@@ -44,7 +44,7 @@ class ControllerService:
         config: AppConfig,
         settings_store: SettingsStore,
         profile_store: ProfileStore,
-        database: Database,
+        journal: EventJournal,
         *,
         gamepad_factory: Callable[[GamepadMapping], GamepadReader] | None = None,
         desktop_factory: Callable[[], DesktopInput] | None = None,
@@ -56,7 +56,7 @@ class ControllerService:
         self._config = config
         self._settings_store = settings_store
         self._profiles = profile_store
-        self._db = database
+        self._journal = journal
         self._keyboard_keys_path = keyboard_keys_path
         self._words_path = words_path
         self._gamepad_factory = gamepad_factory or PyGameGamepad
@@ -114,7 +114,7 @@ class ControllerService:
         self._executor = RoutineExecutor(
             desktop=desktop,
             controls=self,
-            on_action=database.record_action,
+            on_action=journal.record_action,
             on_event=self._record,
             settings_provider=self._settings_store.get,
         )
@@ -762,9 +762,9 @@ class ControllerService:
     # -- internals ----------------------------------------------------
     def _record(self, level: str, category: str, message: str, detail: str | None = None) -> None:
         try:
-            self._db.log_event(level, category, message, detail)
+            self._journal.log_event(level, category, message, detail)
         except Exception:  # noqa: BLE001
-            LOGGER.exception("Database logging failed")
+            LOGGER.exception("Journal write failed")
 
 
 

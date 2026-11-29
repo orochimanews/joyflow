@@ -69,8 +69,7 @@ reconstruis.
 - Les profils ne sont jamais écrasés par un nouveau build ; seuls les fichiers
   manquants sont recréés depuis les ressources.
 - `settings.toml` est conservé.
-- `joyflow.db` est conservé ; le schéma actuel est créé automatiquement.
-- Pour repartir de zéro : ferme l'app, supprime `data/joyflow.db*`.
+- Pour repartir de zéro : ferme l'app, supprime le dossier `data/`.
 
 ## Vérification post-build
 

@@ -12,7 +12,7 @@
 │  ├── Engine (edges, modes, hold, analog)         │
 │  ├── RoutineExecutor (queue + thread actions)    │
 │  ├── ProfileStore / SettingsStore (TOML)         │
-│  ├── Database (SQLModel/SQLite)                  │
+│  ├── EventJournal (mémoire)                      │
 │  └── GlobalHotkeyManager (pynput)                │
 └───────┬───────────────────────────┬──────────────┘
         │                           │
@@ -58,7 +58,8 @@ mises en file pour qu'un `sleep` ne fige pas la manette.
 4. Bouton : `RoutineExecutor.submit()` (queue) → commandes → `DesktopInput`.
    Analogique : `RoutineExecutor.analog()` → maths de vitesse → mouvements.
 5. Les commandes `mode`, `profile`, `joy` rappellent `ControllerService`.
-6. SQLite enregistre les événements importants et les statistiques d'actions.
+6. `EventJournal` garde les événements importants et les statistiques
+   d'actions en mémoire.
 
 ## Verrouillage
 
@@ -82,8 +83,8 @@ est libéré par l'OS même après un crash. `restart()` relance avec
   `build_context(gamepad_factory=...)`.
 - Backend souris/clavier : implémenter `DesktopInput` et injecter via
   `desktop_factory=...`.
-- Base : `Database` isole SQLModel ; une autre base demanderait de réécrire
-  cette classe et `services/context.py`.
+- Journal : `EventJournal` centralise événements et stats ; un autre support
+  (fichier, base) demanderait de réécrire cette classe et `services/context.py`.
 
 ## Décisions structurantes
 

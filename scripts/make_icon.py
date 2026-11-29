@@ -1,26 +1,48 @@
-"""Generate the Joyflow application icon (PNG + ICO + web favicon).
+"""Generate the Joyflow application icon (PNG + ICO).
 
 Run with: uv run python scripts/make_icon.py
 The script is deterministic and kept in the repo so the branding can evolve.
+
+Current brand: a gradient-green "J" centered on the canvas, with a gamepad
+thumbstick above it (top view: cap in its well), playing the role of the dot
+of a "j".
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = 1024
 SCALE = 2
 CANVAS = SIZE * SCALE
 
-NAVY_TOP = (19, 32, 45)
-NAVY_BOTTOM = (8, 13, 19)
-MINT = (79, 209, 176)
-MINT_DARK = (42, 160, 136)
-INK = (10, 20, 20)
-WHITE = (245, 251, 249)
+# Green gradient for the "J" (bright mint -> vivid emerald -> deep green).
+GREEN_TOP = (172, 255, 198)
+GREEN_MID = (52, 211, 126)
+GREEN_BOTTOM = (9, 101, 62)
+GLOW_GREEN = (46, 200, 120)
+
+# Joystick thumbstick above the J (top view: cap + surrounding ring).
+ACCENT_BODY = (242, 248, 244)
+ACCENT_RING = (150, 168, 158)
+
+FONT_CANDIDATES = (
+    "C:/Windows/Fonts/ariblk.ttf",  # Arial Black
+    "C:/Windows/Fonts/arialbd.ttf",  # Arial Bold
+    "C:/Windows/Fonts/segoeuib.ttf",  # Segoe UI Bold
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+)
+
+
+def load_font(size: int) -> ImageFont.FreeTypeFont:
+    for path in FONT_CANDIDATES:
+        if Path(path).is_file():
+            return ImageFont.truetype(path, size)
+    raise FileNotFoundError("No bold TTF font found to draw the 'J'.")
 
 
 def rounded_mask(size: int, radius: int) -> Image.Image:
@@ -30,28 +52,29 @@ def rounded_mask(size: int, radius: int) -> Image.Image:
     return mask
 
 
+def lerp(start: tuple[int, int, int], end: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    return tuple(int(start[i] + (end[i] - start[i]) * t) for i in range(3))
+
+
+def green_at(t: float) -> tuple[int, int, int]:
+    """Three-stop gradient color for t in [0, 1]."""
+    t = max(0.0, min(1.0, t))
+    if t < 0.5:
+        return lerp(GREEN_TOP, GREEN_MID, t * 2)
+    return lerp(GREEN_MID, GREEN_BOTTOM, (t - 0.5) * 2)
+
+
 def background() -> Image.Image:
-    image = Image.new("RGB", (CANVAS, CANVAS), NAVY_BOTTOM)
-    draw = ImageDraw.Draw(image)
-    for y in range(CANVAS):
-        ratio = y / (CANVAS - 1)
-        color = tuple(
-            int(NAVY_TOP[index] + (NAVY_BOTTOM[index] - NAVY_TOP[index]) * ratio)
-            for index in range(3)
-        )
-        draw.line((0, y, CANVAS, y), fill=color)
+    """Black rounded square with a faint green glow for depth."""
+    image = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 255))
 
     glow = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
     glow_draw = ImageDraw.Draw(glow)
     glow_draw.ellipse(
-        (int(CANVAS * -0.15), int(CANVAS * -0.35), int(CANVAS * 0.75), int(CANVAS * 0.55)),
-        fill=(79, 209, 176, 36),
+        (int(CANVAS * 0.06), int(CANVAS * 0.08), int(CANVAS * 0.94), int(CANVAS * 1.02)),
+        fill=GLOW_GREEN + (26,),
     )
-    glow_draw.ellipse(
-        (int(CANVAS * 0.55), int(CANVAS * 0.55), int(CANVAS * 1.15), int(CANVAS * 1.15)),
-        fill=(90, 140, 255, 20),
-    )
-    image = Image.alpha_composite(image.convert("RGBA"), glow).convert("RGB")
+    image = Image.alpha_composite(image, glow)
 
     mask = rounded_mask(CANVAS, int(CANVAS * 0.22))
     result = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
@@ -62,51 +85,82 @@ def background() -> Image.Image:
 def draw_icon() -> Image.Image:
     image = background()
     layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
 
     s = CANVAS / 1024.0
 
     def p(value: float) -> int:
         return int(value * s)
 
-    # Controller body + grips (all coordinates scaled to the canvas).
-    body = (p(150), p(430), p(720), p(740))
-    draw.rounded_rectangle(body, radius=p(132), fill=MINT + (255,))
-    draw.ellipse((p(70), p(580), p(360), p(910)), fill=MINT + (255,))
-    draw.ellipse((p(510), p(580), p(800), p(910)), fill=MINT + (255,))
-    draw.rounded_rectangle(body, radius=p(132), outline=(255, 255, 255, 60), width=p(6))
+    # --- Gradient "J" -------------------------------------------------------
+    mask = Image.new("L", (CANVAS, CANVAS), 0)
+    mask_draw = ImageDraw.Draw(mask)
 
-    # D-pad cutout.
-    cx, cy = p(280), p(585)
-    arm, thick = p(52), p(18)
-    draw.rounded_rectangle((cx - arm, cy - thick, cx + arm, cy + thick), radius=p(12), fill=INK + (255,))
-    draw.rounded_rectangle((cx - thick, cy - arm, cx + thick, cy + arm), radius=p(12), fill=INK + (255,))
+    target_height = p(420)
+    font = load_font(100)
+    for _ in range(24):
+        bbox = mask_draw.textbbox((0, 0), "J", font=font)
+        height = bbox[3] - bbox[1]
+        if height <= 0 or abs(height - target_height) <= 1:
+            break
+        font = load_font(max(8, int(font.size * target_height / height)))
 
-    # Face buttons.
-    for bx, by, color in (
-        (p(535), p(555), INK),
-        (p(600), p(610), INK),
-        (p(535), p(665), (255, 255, 255)),
-    ):
-        radius = p(21)
-        draw.ellipse((bx - radius, by - radius, bx + radius, by + radius), fill=color + (255,))
+    # Render at the origin, measure the vertical stem (the J hook extends left,
+    # so the bbox center is misleading), then shift the stem to the optical
+    # center ``j_cx``.
+    mask_draw.text((0, 0), "J", font=font, fill=255)
+    bbox = mask_draw.textbbox((0, 0), "J", font=font)
+    probe_y = int(bbox[1] + 0.28 * (bbox[3] - bbox[1]))
+    ink = [x for x in range(bbox[0], bbox[2]) if mask.getpixel((x, probe_y)) > 128]
+    stem_center_x = (ink[0] + ink[-1]) / 2 if ink else (bbox[0] + bbox[2]) / 2
+    j_cx, j_cy = p(512), p(642)
+    jx = int(j_cx - stem_center_x)
+    jy = int(j_cy - (bbox[1] + bbox[3]) / 2)
+    mask = Image.new("L", (CANVAS, CANVAS), 0)
+    mask_draw = ImageDraw.Draw(mask)
+    mask_draw.text((jx, jy), "J", font=font, fill=255)
+    bbox = mask_draw.textbbox((jx, jy), "J", font=font)
 
-    # Cursor arrow, slightly overlapping the controller.
-    arrow = [
-        (p(660), p(170)),
-        (p(860), p(370)),
-        (p(765), p(385)),
-        (p(815), p(500)),
-        (p(755), p(528)),
-        (p(705), p(410)),
-        (p(640), p(465)),
-    ]
-    draw.polygon(arrow, fill=WHITE + (255,))
-    draw.line(arrow + [arrow[0]], fill=(9, 22, 20, 255), width=p(12), joint="curve")
+    # Soft green halo behind the J.
+    halo = mask.filter(ImageFilter.GaussianBlur(p(30)))
+    halo = Image.eval(halo, lambda a: int(a * 0.6))
+    glow_layer = Image.new("RGBA", (CANVAS, CANVAS), GLOW_GREEN + (0,))
+    glow_layer.putalpha(halo)
+    layer = Image.alpha_composite(layer, glow_layer)
 
-    # Small motion accents.
-    draw.line((p(880), p(190), p(940), p(190)), fill=MINT + (220,), width=p(14))
-    draw.line((p(905), p(260), p(965), p(260)), fill=MINT + (160,), width=p(10))
+    # Vertical green gradient clipped to the glyph.
+    top, bottom = bbox[1], bbox[3]
+    span = max(1, bottom - top)
+    gradient = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    gradient_draw = ImageDraw.Draw(gradient)
+    for y in range(top, bottom + 1):
+        gradient_draw.line((0, y, CANVAS, y), fill=green_at((y - top) / span) + (255,))
+    gradient.putalpha(mask)
+    layer = Image.alpha_composite(layer, gradient)
+
+    # --- Joystick thumbstick above the J -----------------------------------
+    # Top view of a gamepad stick, drawn as the "dot" of the j: the cap (a
+    # filled disk) sitting in its well (a ring around it); the black gap
+    # between the two gives the relief.
+    stick = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    stick_draw = ImageDraw.Draw(stick)
+
+    cx, cy = p(512), p(272)
+    stick_draw.ellipse(
+        (cx - p(62), cy - p(62), cx + p(62), cy + p(62)), fill=ACCENT_BODY + (255,)
+    )
+    stick_draw.ellipse(
+        (cx - p(100), cy - p(100), cx + p(100), cy + p(100)),
+        outline=ACCENT_RING + (255,),
+        width=p(13),
+    )
+
+    # Soft green aura behind the stick, matching the halo of the J.
+    halo = stick.split()[3].filter(ImageFilter.GaussianBlur(p(16)))
+    halo = Image.eval(halo, lambda a: int(a * 0.45))
+    stick_glow = Image.new("RGBA", (CANVAS, CANVAS), GLOW_GREEN + (0,))
+    stick_glow.putalpha(halo)
+    layer = Image.alpha_composite(layer, stick_glow)
+    layer = Image.alpha_composite(layer, stick)
 
     composed = Image.alpha_composite(image, layer)
     return composed.resize((SIZE, SIZE), Image.LANCZOS)
@@ -114,15 +168,15 @@ def draw_icon() -> Image.Image:
 
 def main() -> None:
     assets = ROOT / "assets"
-    public = ROOT / "frontend" / "public"
     assets.mkdir(parents=True, exist_ok=True)
-    public.mkdir(parents=True, exist_ok=True)
 
     icon = draw_icon()
     png_path = assets / "icon.png"
     icon.save(png_path)
-    icon.save(assets / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    icon.resize((256, 256), Image.LANCZOS).save(public / "icon.png")
+    icon.save(
+        assets / "icon.ico",
+        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+    )
     print(f"Icon written: {png_path}")
 
 

@@ -30,13 +30,9 @@
 
 
 [[keys]]
-label = "⏯"
+label = "Esc"
 new_row = true
-commands = ['media(action="play_pause")']
-
-[[keys]]
-label = "Mute"
-commands = ['volume(action="mute")']
+hotkey = "ctrl+c"
 
 [[keys]]
 label = "Vol -"
@@ -58,6 +54,13 @@ commands = ['key(keys="ctrl+-")']
 label = "Zoom +"
 commands = ['key(keys="ctrl+=")']
 
+[[keys]]
+label = "Erase"
+commands = ['key(keys="suppr")']
+
+[[keys]]
+label = "Suppr"
+commands = ['erase_word(count=1)']
 
 [[keys]]
 label = "Begin"
@@ -70,8 +73,16 @@ hotkey = "end"
 # ---
 
 [[keys]]
-label = "Copy"
+label = "All"
 new_row = true
+hotkey = "ctrl+a"
+
+[[keys]]
+label = "Line"
+hotkey = "home,shift+end"
+
+[[keys]]
+label = "Copy"
 hotkey = "ctrl+c"
 
 [[keys]]
@@ -83,8 +94,8 @@ label = "Paste"
 hotkey = "ctrl+v"
 
 [[keys]]
-label = "All"
-hotkey = "ctrl+a"
+label = "Address"
+hotkey = "ctrl+l"
 
 [[keys]]
 label = "Cancel"
@@ -93,18 +104,6 @@ hotkey = "ctrl+z"
 [[keys]]
 label = "Redo"
 hotkey = "ctrl+y"
-
-[[keys]]
-label = "Line"
-hotkey = "home,shift+end"
-
-[[keys]]
-label = "Find"
-hotkey = "ctrl+f"
-
-[[keys]]
-label = "Save"
-hotkey = "ctrl+s"
 
 [[keys]]
 label = "Under"
@@ -130,10 +129,23 @@ label = "Rename"
 hotkey = "F2"
 
 [[keys]]
+label = "Find"
+hotkey = "ctrl+f"
+
+[[keys]]
+label = "Save"
+hotkey = "ctrl+s"
+
+[[keys]]
 label = "Console"
 # Commande Joyflow : ouvre une console dans le dossier affiché par
 # l'Explorateur au premier plan (shell="powershell" pour PowerShell).
 commands = ['open_console(shell="cmd")']
+
+[[keys]]
+label = "Words"
+commands = ['words(value="toggle")']
+
 
 
 # [[keys]]

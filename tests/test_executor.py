@@ -143,12 +143,16 @@ def test_button_chain_executes_in_order(setup):
     assert desktop.consoles == ["powershell"]
 
 
-def test_open_root_opens_site_root(setup):
+def test_open_root_navigates_current_tab_to_root(setup):
     executor, desktop, _, _ = setup
     desktop.foreground_url = "https://www.youtube.com/watch?v=abc&t=42"
     executor.submit(action("open_root()"))
     wait_idle(executor)
     assert desktop.opened_roots == ["https://www.youtube.com/"]
+    # Navigation inside the current tab: select address bar, type root, enter.
+    assert desktop.hotkeys == ["ctrl+l"]
+    assert desktop.texts == ["https://www.youtube.com/"]
+    assert desktop.media == ["enter"]
 
 
 def test_unknown_mode_logs_error_and_stops_chain(setup):
@@ -549,6 +553,22 @@ def test_failed_refresh_stops_chain(setup):
     assert controls.refreshed == 1
     assert desktop.hotkeys == []
     assert any("rechargement" in message for level, _, message in events if level == "error")
+
+
+# -- erase_word(): suppression du dernier mot ------------------------------
+
+def test_erase_word_sends_ctrl_backspace(setup):
+    executor, desktop, _, _ = setup
+    executor.submit(action("erase_word()"))
+    wait_idle(executor)
+    assert desktop.hotkeys == ["ctrl+backspace"]
+
+
+def test_erase_word_count_repeats_the_shortcut(setup):
+    executor, desktop, _, _ = setup
+    executor.submit(action("erase_word(count=3)"))
+    wait_idle(executor)
+    assert desktop.hotkeys == ["ctrl+backspace"] * 3
 
 
 # -- write(): cycle de sélection ------------------------------------------

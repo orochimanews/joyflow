@@ -10,7 +10,6 @@ dependencies = [
     "pynput>=1.8.0",
     "python-dotenv>=1.0.1",
     "pydantic>=2.8.0",
-    "sqlmodel>=0.0.22",
     "tomli-w>=1.0.0",
 ]
 

@@ -2,8 +2,8 @@
 
 Joyflow contrôle Windows avec une manette : curseur, clics, drag, molette,
 clavier, volume, modes et profils TOML. Petite fenêtre de contrôle
-CustomTkinter, backend purement local (pas de serveur web), SQLite pour le
-journal.
+CustomTkinter, backend purement local (pas de serveur web), journal
+d'événements en mémoire.
 
 ## Démarrage express
 
@@ -44,7 +44,7 @@ isolé.
 ```text
 pygame/SDL2 ──> PyGameGamepad ──> Engine ──> RoutineExecutor ──> pynput
                                   │                    │
-                          data/<profil>/*.toml        SQLite (logs/stats)
+                          data/<profil>/*.toml        EventJournal (logs/stats)
                                   │
         CustomTkinter (fenêtre de contrôle) + overlays Tk (carré, macros, clavier)
 ```
@@ -80,7 +80,7 @@ rafraîchi dans `_refresh_status()` depuis `controller.status()`. Garder la
 fenêtre minimale.
 
 **Toucher au schéma de données** : mettre à jour `domain/profile.py`,
-`profile_store.py`, les TOML de `resources/`, les tests et `docs/database.md`.
+`profile_store.py`, les TOML de `resources/` et les tests.
 
 ## Vérifications avant commit
 
@@ -91,7 +91,7 @@ uv run pytest
 
 ## Documentation
 
-Index complet dans `docs/` : architecture, database, development, deployment,
+Index complet dans `docs/` : architecture, journal, development, deployment,
 tasks, decisions, bugs, skills, features. Mets à jour `docs/features.md` et
 `docs/tasks.md` quand une fonctionnalité change. Pour un sujet complexe,
 préfère un nouveau fichier dans `docs/` plutôt qu'un AGENTS.md obèse.

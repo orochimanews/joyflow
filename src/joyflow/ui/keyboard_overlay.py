@@ -14,8 +14,9 @@ and may even be emptied — Échap and Suppr stay ordinary entries of that
 file. The special row between the letters and the shortcuts holds the
 arrow keys (← → ↑ ↓, ``hotkey:`` combos through the desktop backend) and
 the one-shot modifiers Maj and Sym — Sym turns every key above into a
-special character (² ³ € @ { } [ ] < > ...), like a second shift for
-symbols.
+digit or a special character (1 2 3 @ € < > { } ...), like a second shift
+for symbols. There is no digit row anymore (user request): the digits
+live in the first Sym row, above the first letter row.
 
 Unlike the macro picker the keyboard stays open until the user closes it
 (✕ corner) or hides it with another ``keyboard()`` command — pressing a key
@@ -105,28 +106,30 @@ _SPECIAL_HOTKEYS = {
 }
 
 # Symbol layer, armed one-shot by the Sym key (like Maj): every key above
-# the special row then shows and types the character stored here, giving
-# access to glyphs missing from the base layouts (< > @ { } [ ] $ % ù £...).
+# the special row then shows and types the character stored here. The digit
+# row was removed from the panel (user request), so the first Sym row brings
+# the numbers back over the first letter row; the two other rows hold the
+# 20 most useful symbols, picked from the former four symbol rows and the
+# old digit-row shifts (French accents é è ç à, apostrophe, parentheses...
+# the rare ones — ² ³ ~ # ` ´ ^ ¨ £ ‹ › µ § ù × ÷ … * | \ " " – — are gone).
 _SYM_ROWS: dict[str, tuple[tuple[str, ...], ...]] = {
     "azerty": (
-        ("²", "³", "€", "@", "{", "}", "[", "]", "|", "\\"),
-        ("~", "#", "`", "´", "^", "¨", "$", "£", "‹", "›"),
-        ("µ", "§", "ù", "%", "×", "÷", "…", "+", "=", "*"),
-        ("<", ">", "«", "»", "'", "\u2019", "\u201c", "\u201d", "–", "_"),
+        ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        ("'", "é", "è", "ç", "à", "@", "€", "$", "%", "+"),
+        ("-", "_", "«", "»", "<", ">", "(", ")", "{", "}"),
     ),
     "qwerty": (
-        ("[", "]", "{", "}", "|", "\\", "~", "`", "´", "_"),
-        ("$", "%", "*", "«", "»", "²", "³", "€", "§", "µ"),
-        ("ù", "£", "÷", "…", "‹", "›", "+", "=", "-", "·"),
-        ("'", "\u2019", "\u201c", "\u201d", "–", "^", "±", "¨", "¡", "¿"),
+        ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        ("'", "é", "è", "ç", "à", "@", "$", "€", "%", "+"),
+        ("-", "_", "«", "»", "#", "&", "(", ")", "{", "}"),
     ),
 }
 
-# Row index where the utility block starts: after the letters (rows 0-3) and
-# the special keys (row 4) — at the very bottom of the panel. The whole block
+# Row index where the utility block starts: after the letters (rows 0-2) and
+# the special keys (row 3) — at the very bottom of the panel. The whole block
 # comes from data/keyboard.toml; sane caps keep the panel on screen: at most
 # MAX_UTILITY_ROWS rows of short labels.
-_UTILITY_ROW_INDEX = 5
+_UTILITY_ROW_INDEX = 4
 MAX_UTILITY_ROWS = 4
 MAX_UTILITY_KEYS = 30
 MAX_KEY_LABEL = 12
@@ -151,17 +154,16 @@ def _pair_row(chars: str, shifted: str | None = None) -> tuple[tuple[str, str], 
     )
 
 
-# One regular key = (unshifted, shifted). Every layout has 4 regular rows of
-# exactly _COLS keys: digits, two letter rows, then letters + punctuation.
+# One regular key = (unshifted, shifted). Every layout has 3 regular rows of
+# exactly _COLS keys: two letter rows, then letters + punctuation. The digit
+# row is gone (user request): the digits live in the first Sym layer row.
 _ROWS: dict[str, tuple[tuple[tuple[str, str], ...], ...]] = {
     "azerty": (
-        _pair_row("1234567890", '&é"\'(-è_çà'),
         _pair_row("azertyuiop"),
         _pair_row("qsdfghjklm"),
         _pair_row("wxcvbn") + ((",", "?"), (";", "."), (":", "/"), ("!", "§")),
     ),
     "qwerty": (
-        _pair_row("1234567890", "!@#$%^&*()"),
         _pair_row("qwertyuiop"),
         _pair_row("asdfghjkl;"),
         _pair_row("zxcvbnm") + ((",", "<"), (".", ">"), ("/", "?")),
@@ -170,7 +172,7 @@ _ROWS: dict[str, tuple[tuple[tuple[str, str], ...], ...]] = {
 
 
 def keyboard_rows(layout: str) -> tuple[tuple[tuple[str, str], ...], ...]:
-    """Regular key rows as ``(unshifted, shifted)`` pairs (4 rows × 10 keys)."""
+    """Regular key rows as ``(unshifted, shifted)`` pairs (3 rows × 10 keys)."""
     rows = _ROWS.get(layout)
     if rows is None:
         raise ValueError(
@@ -180,7 +182,7 @@ def keyboard_rows(layout: str) -> tuple[tuple[tuple[str, str], ...], ...]:
 
 
 def sym_rows(layout: str) -> tuple[tuple[str, ...], ...]:
-    """Symbol layer of a layout (4 rows × 10 characters), shown by Sym."""
+    """Symbol layer of a layout (3 rows × 10 characters), shown by Sym."""
     rows = _SYM_ROWS.get(layout)
     if rows is None:
         raise ValueError(
@@ -261,7 +263,7 @@ def panel_size(
     """
     keyboard_rows(layout)  # validate the layout early
     s = clamp_scale(scale)
-    rows = 4 + utility_row_count(utility_count, breaks) + 1  # letters, specials, utility
+    rows = 3 + utility_row_count(utility_count, breaks) + 1  # letters, specials, utility
     width = 2 * _PAD * s + _COLS * _KEY_W * s + (_COLS - 1) * _GAP * s
     height = _TITLE_H * s + rows * _KEY_H * s + (rows - 1) * _GAP * s + _PAD * s
     return round(width), round(height)
@@ -281,7 +283,7 @@ def special_rects(
     """Rectangles of the bottom row: shift, sym, space (fills), the arrows
     (left, right, up, down), backspace, enter."""
     s = clamp_scale(scale)
-    y0 = _TITLE_H * s + 4 * (_KEY_H * s + _GAP * s)  # row 4, below the letters
+    y0 = _TITLE_H * s + 3 * (_KEY_H * s + _GAP * s)  # row 3, below the letters
     inner = width - 2 * _PAD * s
     fixed = sum(w * s for w in _SPECIAL_W.values())
     space_w = max(20.0, inner - fixed - (len(_SPECIAL_ORDER) - 1) * _GAP * s)
@@ -344,7 +346,7 @@ def hit_target(
     width, _ = panel_size(layout, scale, utility_count, breaks)
     if _in_rect(px, py, close_rect(width, scale)):
         return ("close",)
-    for row in range(4):
+    for row in range(3):
         for col in range(_COLS):
             if _in_rect(px, py, key_rect(row, col, scale)):
                 return ("key", row, col)
@@ -599,7 +601,7 @@ class KeyboardPanel:
         self._paint_keys()
 
     def _paint_keys(self) -> None:
-        for row in range(4):
+        for row in range(3):
             for col in range(_COLS):
                 self._paint_key(row, col, hover=False)
         for flat in range(len(self._utility_keys)):

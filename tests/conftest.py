@@ -43,7 +43,6 @@ def context(config: AppConfig, fake_desktop: FakeDesktop):
     )
     yield ctx
     ctx.controller.stop()
-    ctx.database.close()
 
 
 def wait_for(predicate, timeout: float = 3.0, interval: float = 0.01):

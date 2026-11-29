@@ -12,7 +12,7 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Actions | `ActionDef` | `domain/profile.py` | `actions/*.toml` |
 | Commandes | `COMMANDS`, `CommandCall` | `domain/commands.py` | `commands.md` |
 | Console dans l'Explorateur | `open_console`, `_explorer_folder` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | — |
-| Racine du site affiché | `open_root`, `root_url`, `_foreground_url` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | — |
+| Racine du site affiché | `open_root`, `root_url`, `looks_like_url`, `_foreground_url`, `_copied_foreground_url` | `domain/commands.py`, `inputs/desktop.py`, `services/executor.py` | — |
 | Sélection de mode one-shot | `mode_pick`, `arm_mode_picker` | `domain/commands.py`, `domain/engine.py`, `services/executor.py` | — |
 | Curseur analogique | `move`, `_apply_move` | `services/executor.py` | — |
 | Saut du curseur | `jump`, `move_absolute` | `domain/commands.py`, `services/executor.py`, `inputs/desktop.py` | — |
@@ -27,8 +27,8 @@ Noms précis utilisés dans le code (backend + fenêtre) et points d'entrée.
 | Taille police fenêtre | `CTkFont` | `settings.ui.font_size` | `ui/window.py` |
 | Vitesse curseur | `CursorSettings.speed` | `settings.cursor.speed` × `move()` | `data/settings.toml` |
 | Ratio X/Y curseur | `CursorSettings.x_ratio` | `settings.cursor.x_ratio` × `target_x` de `move()` | `data/settings.toml` |
-| Journal | `EventLog` | `services/database.py` | `data/logs/joyflow.log`, DB |
-| Stats actions | `ActionStat` | `services/database.py` | DB (`action_stat`) |
+| Journal | `EventJournal` | `services/journal.py` | mémoire (+ trace `JOYFLOW_JOURNAL_FILE`) |
+| Stats actions | `record_action` | `services/journal.py` | mémoire (session courante) |
 | Instance unique | `SingleInstanceLock` | `data/joyflow.lock` | — |
 | Fenêtre de contrôle | `JoyflowWindow`, `run_window` | `ui/window.py` | fenêtre principale |
 | Carré de mode | `ModeOverlay`, `OverlaySettings` | `ui/overlay.py` | `[overlay]` de `settings.toml` |
@@ -196,6 +196,15 @@ superflus retirés) ; une liste vide interrompt la chaîne avec l'erreur
 A i j k l, B m n o p, X q r s t, Y u v w x y z, RT les chiffres, LT les
 accents courants (é è ê à ç ù), L3 les accents rares, Start la ponctuation,
 pad ← ⌫ / → espace / ↓ entrée.
+
+### Effacement du dernier mot (`erase_word`)
+
+`erase_word(count=1)` (catégorie clavier) efface le dernier mot avant le
+curseur en envoyant `Ctrl+Retour arrière` (`hotkey("ctrl+backspace")`) autant
+de fois que `count` (1..20). C'est la suppression de mot native de Windows :
+la ponctuation et les accents sont traités par l'application active, qui garde
+son propre comportement si elle remappe ce raccourci. La commande ne touche pas
+au cycle `write()` et peut être enchaînée dans n'importe quelle action.
 
 ### Curseur
 

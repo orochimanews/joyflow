@@ -66,7 +66,8 @@
       défaut 1.0) : à 1.5 le stick déplace 1,5× plus vite en largeur qu'en
       hauteur, car l'écran est plus large que haut. Appliqué uniquement à
       `target_x` de `move()` (molette, grille et absolu inchangés).
-- [x] SQLite : journal d'événements, stats d'actions.
+- [x] Journal d'événements et stats d'actions en mémoire (`EventJournal`),
+      trace texte optionnelle (`JOYFLOW_JOURNAL_FILE`).
 - [x] UI : 7 pages, navigation sticky, menu mobile, thèmes, toasts, modales,
       raccourcis Chrome, responsive, stepper de police.
 - [x] Page Manette temps réel (index bruts, axes, hat, mapping).
@@ -190,10 +191,14 @@
       reste prioritaire. À l'ouverture le curseur est
       placé au centre du panneau (`DesktopInput.move_absolute`, callback
       `center_cursor`, désactivable par `center_cursor = false`) pour démarrer
-      la navigation manette du milieu ; rangée
+      la navigation manette du milieu ; pas de rangée de chiffres
+      (demande utilisateur : les nombres passent dans la couche Sym,
+      1ʳᵉ rangée au-dessus de a b c d) ; rangée
       spéciale sous les lettres : Maj puis touche Sym (couche one-shot comme
-      Maj : toutes les touches du haut affichent alors un symbole —
-      ² ³ € @ { } [ ] < > | \ ~ $ % ù £ « » …,
+      Maj : toutes les touches du haut affichent alors un chiffre ou un
+      symbole —
+      ' é è ç à @ € $ % « » < > ( ) { } _ + …,
+      tri parmi les 20 plus utiles des anciennes couches,
       `ui/keyboard_overlay.py::_SYM_ROWS`), puis flèches ← → ↑ ↓ juste
       après l'espace (demande utilisateur ; plus d'Échap ni de Suppr sur
       cette rangée, elles sont redevenues des touches du bloc
@@ -207,6 +212,15 @@
       la ramène à la racine (`root_url` : `scheme://domaine/`) et l'ouvre dans
       le navigateur par défaut — `youtube.com/watch?v=x` → `youtube.com`.
       Liée à `b` dans `actions/special.toml` du profil fourni.
+      Correction (2026-11-29) : Brave et Chrome n'exposent pas toujours
+      l'omnibox à UI Automation (URL sans schéma, valeur vide, contrôle
+      absent). Les valeurs sans schéma sont désormais acceptées
+      (`looks_like_url`, `root_url` rajoute `https://`) et, en dernier
+      recours, l'URL est copiée au clavier dans le navigateur reconnu
+      (Ctrl+L, Ctrl+C, Échap — presse-papiers texte restitué,
+      `inputs/desktop.py::_copied_foreground_url`). La commande ne fait plus
+      ouvrir d'onglet : l'onglet courant navigue vers la racine au clavier
+      (Ctrl+L, saisie, Entrée).
 - [x] Commande `window()` : affiche, masque ou bascule la fenêtre de contrôle
       Joyflow elle-même (`value="toggle|on|off"`). La requête part du thread
       worker de l'exécuteur vers un `WindowControl` thread-safe
@@ -231,6 +245,11 @@
       le pad. Documenté dans `commands.md` et
       `docs/features.md`.
 
+- [x] Commande `erase_word()` : efface le dernier mot avant le curseur avec
+      `Ctrl+Retour arrière` (`count` de 1 à 20 mots, un appui `hotkey` par mot,
+      `RoutineExecutor._erase_words`). Documentée dans `commands.md` et
+      `docs/features.md`.
+
 ## Prochaines étapes suggérées
 
 1. **Valider en réel** : boutons Xbox, clics, drag, molette, volume, hotkey,
@@ -246,9 +265,8 @@
 8. **Macros enregistrées** (suite de commandes + timing), en
    complément de `macros.toml` et du sélecteur `macro()`.
 9. **I18n FR/EN** de l'interface.
-10. **Migrations SQLite** et purge du journal.
-11. **Tests UI** (Playwright) et test matériel semi-automatisé.
-12. **Signature de code** et installeur (si distribution).
+10. **Tests UI** (Playwright) et test matériel semi-automatisé.
+11. **Signature de code** et installeur (si distribution).
 
 ## Idées hors périmètre v1
 

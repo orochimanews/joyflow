@@ -117,6 +117,20 @@ def test_parse_window_defaults_and_choices():
         parse_command('window(value="maybe")')
 
 
+def test_parse_erase_word_defaults():
+    call = parse_command("erase_word")
+    assert call.name == "erase_word"
+    assert call.params == {"count": 1}
+
+
+def test_erase_word_count_is_bounded():
+    assert parse_command("erase_word(count=3)").params["count"] == 3
+    with pytest.raises(CommandError):
+        parse_command("erase_word(count=0)")
+    with pytest.raises(CommandError):
+        parse_command("erase_word(count=21)")
+
+
 def test_parse_write_defaults():
     call = parse_command('write(value="a b c d")')
     assert call.name == "write"

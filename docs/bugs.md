@@ -14,11 +14,11 @@
   remonte l'état quand l'app n'a pas le focus ; le backend effectif (XInput,
   RawInput, HIDAPI...) change l'ordre des axes/boutons bruts et est journalisé
   à la connexion.
-- **Stats analogiques non comptées** : éviter 125 écritures SQLite/seconde.
+- **Stats analogiques non comptées** : éviter de noyer le journal (125
+  mises à jour/seconde).
 - **Rechargement manuel des profils** : aucune surveillance de fichiers.
 - **Commentaires de `settings.toml` perdus** à chaque réécriture par l'app
   (changement de profil).
-- **Pas de migration SQLite** : `create_all` ne modifie pas une table existante.
 - **UI en français uniquement** ; pas de sélecteur de langue.
 - **Pas de test automatisé réel** de l'injection Windows/SDL ; la validation
   matérielle reste manuelle.
